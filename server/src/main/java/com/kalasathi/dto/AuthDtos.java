@@ -11,7 +11,7 @@ public final class AuthDtos {
     public record RegisterRequest(
             @NotBlank @Size(min = 2, message = "Name must be at least 2 characters") String name,
             @NotBlank @Size(min = 10, message = "Phone must be at least 10 digits") String phone,
-            @NotBlank @Size(min = 6, message = "Password must be at least 6 characters") String password,
+            @NotBlank @Size(min = 8, max = 72, message = "Password must be between 8 and 72 characters") String password,
             @NotBlank String role,
             String region,
             String craft_specialty,

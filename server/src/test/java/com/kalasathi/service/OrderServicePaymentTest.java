@@ -162,6 +162,15 @@ class OrderServicePaymentTest {
     }
 
     @Test
+    void trackRejectsUnauthenticatedPhoneLookup() {
+        OrderService service = service("sandbox", "", "", "");
+        ApiException exception = assertThrows(
+                ApiException.class, () -> service.track("9899988877", null, false));
+        assertEquals("AUTH_REQUIRED", exception.getCode());
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatus());
+    }
+
+    @Test
     void sandboxConfirmRejectsWhenSandboxModeDisabled() {
         OrderService service = service("razorpay", KEY_ID, KEY_SECRET, WEBHOOK_SECRET);
         OrderEntity order = order("order_sandbox_2", null);

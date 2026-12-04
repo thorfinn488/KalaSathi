@@ -7,7 +7,7 @@ import { OrderDashboardPage } from './OrderDashboardPage';
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  localStorage.removeItem('sih_auth_token');
+  localStorage.removeItem('kalagiri_auth_token');
 });
 
 describe('OrderDashboardPage', () => {
@@ -39,7 +39,7 @@ describe('OrderDashboardPage', () => {
         ],
       });
     vi.stubGlobal('fetch', fetchMock);
-    localStorage.setItem('sih_auth_token', 'admin-test-token');
+    localStorage.setItem('kalagiri_auth_token', 'admin-test-token');
 
     render(<OrderDashboardPage />);
 

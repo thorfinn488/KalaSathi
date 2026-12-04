@@ -8,12 +8,15 @@ import com.kalasathi.dto.OrderDtos.OrderResponse;
 import com.kalasathi.dto.OrderDtos.PaymentVerificationRequest;
 import com.kalasathi.dto.OrderDtos.WebhookAcknowledgement;
 import com.kalasathi.entity.OrderEntity;
+import com.kalasathi.entity.ProcessedWebhookEventEntity;
 import com.kalasathi.entity.ProductEntity;
 import com.kalasathi.entity.UserEntity;
 import com.kalasathi.exception.ApiException;
 import com.kalasathi.repository.OrderRepository;
+import com.kalasathi.repository.ProcessedWebhookEventRepository;
 import com.kalasathi.repository.ProductRepository;
 import com.kalasathi.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -55,6 +58,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final ProcessedWebhookEventRepository webhookEventRepository;
     private final String paymentMode;
     private final String razorpayKeyId;
     private final String razorpayKeySecret;
@@ -77,9 +81,30 @@ public class OrderService {
             @Value("${spring.profiles.active:}") String activeProfiles,
             @Value("${NODE_ENV:}") String nodeEnvironment,
             CacheInvalidationService cacheInvalidationService) {
+        this(orderRepository, productRepository, userRepository, null, objectMapper, httpClient,
+                paymentMode, razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret,
+                activeProfiles, nodeEnvironment, cacheInvalidationService);
+    }
+
+    @Autowired
+    public OrderService(
+            OrderRepository orderRepository,
+            ProductRepository productRepository,
+            UserRepository userRepository,
+            ProcessedWebhookEventRepository webhookEventRepository,
+            ObjectMapper objectMapper,
+            HttpClient httpClient,
+            @Value("${app.razorpay.payment-mode}") String paymentMode,
+            @Value("${app.razorpay.key-id}") String razorpayKeyId,
+            @Value("${app.razorpay.key-secret}") String razorpayKeySecret,
+            @Value("${app.razorpay.webhook-secret}") String razorpayWebhookSecret,
+            @Value("${spring.profiles.active:}") String activeProfiles,
+            @Value("${NODE_ENV:}") String nodeEnvironment,
+            CacheInvalidationService cacheInvalidationService) {
         this.orderRepository = orderRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.webhookEventRepository = webhookEventRepository;
         this.paymentMode = paymentMode.toLowerCase(Locale.ROOT);
         this.razorpayKeyId = razorpayKeyId;
         this.razorpayKeySecret = razorpayKeySecret;
@@ -121,11 +146,35 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderResponse> track(String query) {
-        String normalized = query.trim();
+        return track(query, null, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<OrderResponse> track(String query, String userId, boolean admin) {
+        String normalized = query == null ? "" : query.trim();
+        if (normalized.isBlank()) {
+            throw new ApiException("VALIDATION_ERROR", "Order ID or phone number is required.", HttpStatus.BAD_REQUEST);
+        }
         List<OrderResponse> results = new ArrayList<>();
-        orderRepository.findById(normalized.toUpperCase()).map(this::publicOrder).ifPresent(results::add);
-        orderRepository.findAllByCustomerPhoneOrderByCreatedAtDesc(normalized)
-                .stream().map(this::publicOrder).forEach(results::add);
+        if (normalized.toUpperCase(Locale.ROOT).startsWith("KS-")) {
+            orderRepository.findById(normalized.toUpperCase(Locale.ROOT)).map(this::publicOrder).ifPresent(results::add);
+        } else {
+            if (userId == null) {
+                throw new ApiException(
+                        "AUTH_REQUIRED",
+                        "Sign in to track orders by phone number, or enter your exact KS- order ID.",
+                        HttpStatus.UNAUTHORIZED);
+            }
+            if (!admin) {
+                UserEntity user = userRepository.findById(userId)
+                        .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "User session not found", HttpStatus.UNAUTHORIZED));
+                if (!normalized.equals(user.getPhone())) {
+                    throw new ApiException("FORBIDDEN", "You can only look up orders for your own phone number.", HttpStatus.FORBIDDEN);
+                }
+            }
+            orderRepository.findAllByCustomerPhoneOrderByCreatedAtDesc(normalized)
+                    .stream().map(this::publicOrder).forEach(results::add);
+        }
         if (results.isEmpty()) {
             throw new ApiException("ORDER_NOT_FOUND",
                     "No order found. Check the exact order ID or registered phone number.", HttpStatus.NOT_FOUND);
@@ -220,6 +269,11 @@ public class OrderService {
 
     @Transactional
     public WebhookAcknowledgement handleWebhook(byte[] rawBody, String signature) {
+        return handleWebhook(rawBody, signature, null);
+    }
+
+    @Transactional
+    public WebhookAcknowledgement handleWebhook(byte[] rawBody, String signature, String headerEventId) {
         if (razorpayWebhookSecret.isBlank()) {
             throw new ApiException(
                     "PAYMENT_UNAVAILABLE", "Razorpay webhook verification is not configured.", HttpStatus.SERVICE_UNAVAILABLE);
@@ -239,7 +293,8 @@ public class OrderService {
         } catch (IOException exception) {
             throw new ApiException("VALIDATION_ERROR", "Webhook body is not valid JSON.", HttpStatus.BAD_REQUEST);
         }
-        if (!event.path("event").asText().equals("payment.captured")) {
+        String eventType = event.path("event").asText("");
+        if (!eventType.equals("payment.captured")) {
             return new WebhookAcknowledgement(true);
         }
 
@@ -249,9 +304,20 @@ public class OrderService {
         if (gatewayOrderId.isBlank() || paymentId.isBlank()) {
             throw new ApiException("VALIDATION_ERROR", "Webhook payment details are incomplete.", HttpStatus.BAD_REQUEST);
         }
+        String idempotencyKey = (headerEventId != null && !headerEventId.isBlank())
+                ? headerEventId.trim()
+                : eventType + ":" + gatewayOrderId + ":" + paymentId;
+        if (webhookEventRepository != null && webhookEventRepository.existsById(idempotencyKey)) {
+            logger.info("Ignoring duplicate Razorpay webhook event={}", idempotencyKey);
+            return new WebhookAcknowledgement(true);
+        }
         OrderEntity order = orderRepository.findFirstByRazorpayOrderId(gatewayOrderId)
                 .orElseThrow(() -> new ApiException("NOT_FOUND", "Order not found.", HttpStatus.NOT_FOUND));
         recordPaymentSuccess(order, paymentId);
+        if (webhookEventRepository != null) {
+            webhookEventRepository.save(new ProcessedWebhookEventEntity(
+                    idempotencyKey, eventType, gatewayOrderId, paymentId));
+        }
         return new WebhookAcknowledgement(true);
     }
 
@@ -277,11 +343,15 @@ public class OrderService {
             if (paymentId != null && !paymentId.isBlank()) {
                 order.setRazorpayPaymentId(paymentId);
             }
-            ProductEntity product = order.getProduct();
-            if (product != null && product.getStock() != null && product.getStock() > 0) {
-                int newStock = Math.max(0, product.getStock() - order.getQuantity());
-                product.setStock(newStock);
-                productRepository.save(product);
+            ProductEntity orderProduct = order.getProduct();
+            if (orderProduct != null) {
+                ProductEntity lockedProduct = productRepository.findByIdForUpdate(orderProduct.getId())
+                        .orElse(orderProduct);
+                if (lockedProduct.getStock() != null && lockedProduct.getStock() > 0) {
+                    int newStock = Math.max(0, lockedProduct.getStock() - order.getQuantity());
+                    lockedProduct.setStock(newStock);
+                    productRepository.save(lockedProduct);
+                }
             }
             cacheInvalidationService.ordersChanged();
         }

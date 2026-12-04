@@ -52,7 +52,7 @@ public class ProductController {
 
     @GetMapping
     public ApiResponse<List<ProductResponse>> list() {
-        return ApiResponse.success(productService.list());
+        return ApiResponse.success(productService.listPublished());
     }
 
     @PostMapping
@@ -69,9 +69,20 @@ public class ProductController {
         return ApiResponse.success(productService.opportunities(id));
     }
 
+    @GetMapping("/{id}/wholesale-quote")
+    public ApiResponse<ProductService.WholesaleQuoteResponse> wholesaleQuote(
+            @PathVariable @NotBlank String id,
+            @RequestParam(defaultValue = "25") int quantity,
+            @RequestParam(required = false) String packaging) {
+        return ApiResponse.success(productService.wholesaleQuote(id, quantity, packaging));
+    }
+
     @GetMapping("/{id}")
-    public ApiResponse<ProductResponse> get(@PathVariable @NotBlank String id) {
-        return ApiResponse.success(productService.get(id));
+    public ApiResponse<ProductResponse> get(
+            @PathVariable @NotBlank String id, Authentication authentication) {
+        String userId = authentication == null ? null : authentication.getName();
+        boolean admin = authentication != null && hasRole(authentication, "ADMIN");
+        return ApiResponse.success(productService.getForViewer(id, userId, admin));
     }
 
     @PutMapping("/{id}/catalogue")

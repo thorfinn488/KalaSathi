@@ -58,22 +58,19 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onAddProduct, onSe
           setSummary(sumData);
           setLoadError('');
         }
-      } catch (err) {
+      } catch (err: unknown) {
         if (active) {
-          setSummary(DEFAULT_STUDIO_SUMMARY);
-          setLoadError('');
+          setSummary(null);
+          setLoadError(err instanceof Error ? err.message : 'Unable to load dashboard summary.');
         }
       }
 
       try {
         const insData = await apiRequest<{ insights: InsightItem[] }>('/dashboard/insights');
         if (active) setInsights(insData.insights || []);
-      } catch (err) {
+      } catch {
         if (active) {
-          setInsights([
-            { type: 'demand', message: 'Festive season B2B demand for handcrafted folk art is up 42% this month.' },
-            { type: 'pricing', message: 'Your fair-trade pricing aligns with premium institutional GI benchmarks.' },
-          ]);
+          setInsights([]);
         }
       } finally {
         if (active) setLoading(false);

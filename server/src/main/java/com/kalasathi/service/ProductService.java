@@ -3,6 +3,7 @@ package com.kalasathi.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.kalasathi.domain.WholesaleQuote;
 import com.kalasathi.dto.ProductDtos.CatalogueRequest;
 import com.kalasathi.dto.ProductDtos.AudioUploadResponse;
 import com.kalasathi.dto.ProductDtos.DeleteResponse;
@@ -37,6 +38,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,13 +81,67 @@ public class ProductService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheInvalidationService.PRODUCT_LIST, key = "'all'")
     public List<ProductResponse> list() {
-        return productRepository.findAllByOrderByCreatedAtDesc().stream().map(this::toResponse).toList();
+        return toResponses(productRepository.findAllByOrderByCreatedAtDesc());
+    }
+
+    @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheInvalidationService.PRODUCT_LIST, key = "'published'")
+    public List<ProductResponse> listPublished() {
+        return toResponses(productRepository.findAllByStatusInOrderByCreatedAtDesc(
+                List.of(ProductEntity.Status.READY, ProductEntity.Status.PUBLISHED)));
+    }
+
+    @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheInvalidationService.PRODUCT_LIST, key = "'artisan:' + #artisanId")
+    public List<ProductResponse> listForArtisan(String artisanId) {
+        return toResponses(productRepository.findAllByArtisan_IdOrderByCreatedAtDesc(artisanId));
     }
 
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheInvalidationService.PRODUCT_DETAIL, key = "#id")
     public ProductResponse get(String id) {
         return toResponse(findProduct(id));
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getForViewer(String id, String userId, boolean admin) {
+        ProductEntity product = findProduct(id);
+        if (product.getStatus() != ProductEntity.Status.READY
+                && product.getStatus() != ProductEntity.Status.PUBLISHED) {
+            if (userId == null) {
+                throw new ApiException("NOT_FOUND", "Product not found", HttpStatus.NOT_FOUND);
+            }
+            requireOwner(product, userId, admin);
+        }
+        return toResponse(product);
+    }
+
+    @Transactional(readOnly = true)
+    public WholesaleQuoteResponse wholesaleQuote(String id, int quantity, String packaging) {
+        ProductEntity product = findProduct(id);
+        int moq = product.getMoq() == null ? 1 : product.getMoq();
+        int effectiveQty = Math.max(moq, Math.min(quantity, 100_000));
+        double basePrice = positiveNumber(product.getPricing(), "suggested_price");
+        if (basePrice == 0) {
+            basePrice = positiveNumber(product.getPrice(), "suggested_price");
+        }
+        if (basePrice == 0) {
+            throw new ApiException("PRODUCT_UNPRICED",
+                    "This product has no valid published price yet.", HttpStatus.CONFLICT);
+        }
+        int leadDays = product.getLeadTimeDays() == null ? 14 : product.getLeadTimeDays();
+        WholesaleQuote.Estimate estimate = WholesaleQuote.estimate(effectiveQty, basePrice, leadDays, packaging);
+        return new WholesaleQuoteResponse(
+                effectiveQty,
+                estimate.unit_price(),
+                estimate.estimated_total(),
+                estimate.estimated_lead_days(),
+                estimate.discount_percent(),
+                moq);
+    }
+
+    public record WholesaleQuoteResponse(
+            int quantity, long unit_price, long estimated_total, int estimated_lead_days, int discount_percent, int moq) {
     }
 
     @Transactional
@@ -326,8 +382,41 @@ public class ProductService {
         }
     }
 
+    private List<ProductResponse> toResponses(List<ProductEntity> products) {
+        if (products.isEmpty()) {
+            return List.of();
+        }
+        List<String> productIds = products.stream().map(ProductEntity::getId).toList();
+        Map<String, List<ProductMediaEntity>> mediaByProduct = new LinkedHashMap<>();
+        for (ProductMediaEntity item : mediaRepository.findAllByProduct_IdInOrderByCreatedAtAsc(productIds)) {
+            if (item.getProduct() != null) {
+                mediaByProduct.computeIfAbsent(item.getProduct().getId(), ignored -> new ArrayList<>()).add(item);
+            }
+        }
+        Map<String, List<OpportunityEntity>> oppsByProduct = new LinkedHashMap<>();
+        for (OpportunityEntity opp : opportunityRepository.findAllByProduct_IdInOrderByCreatedAtDesc(productIds)) {
+            if (opp.getProduct() != null) {
+                oppsByProduct.computeIfAbsent(opp.getProduct().getId(), ignored -> new ArrayList<>()).add(opp);
+            }
+        }
+        return products.stream()
+                .map(product -> toResponse(
+                        product,
+                        mediaByProduct.getOrDefault(product.getId(), List.of()),
+                        oppsByProduct.getOrDefault(product.getId(), List.of())))
+                .toList();
+    }
+
     private ProductResponse toResponse(ProductEntity product) {
         List<ProductMediaEntity> media = mediaRepository.findAllByProduct_IdOrderByCreatedAtAsc(product.getId());
+        List<OpportunityEntity> opps = opportunityRepository.findAllByProduct_IdOrderByCreatedAtDesc(product.getId());
+        return toResponse(product, media, opps);
+    }
+
+    private ProductResponse toResponse(
+            ProductEntity product,
+            List<ProductMediaEntity> media,
+            List<OpportunityEntity> opps) {
         List<MediaItem> images = new ArrayList<>();
         List<MediaItem> audio = new ArrayList<>();
         for (ProductMediaEntity item : media) {
@@ -335,8 +424,7 @@ public class ProductService {
             MediaItem mediaItem = new MediaItem(item.getId(), url);
             (item.getMediaType() == ProductMediaEntity.MediaType.IMAGE ? images : audio).add(mediaItem);
         }
-        List<OpportunityPreview> productOpportunities = opportunityRepository
-                .findAllByProduct_IdOrderByCreatedAtDesc(product.getId()).stream()
+        List<OpportunityPreview> productOpportunities = opps.stream()
                 .map(item -> preview(item, "Verified Procurement Lead"))
                 .toList();
         String artisanId = product.getArtisan() == null ? "" : product.getArtisan().getId();
@@ -346,6 +434,14 @@ public class ProductService {
                 product.getStatus().name(), product.getCreatedAt().toString(), imageUrl,
                 images, audio, product.getHeritageStory(), product.getMoq(), product.getLeadTimeDays(),
                 product.getCatalogue(), product.getPrice(), product.getPricing(), productOpportunities);
+    }
+
+    private static double positiveNumber(JsonNode node, String field) {
+        if (node == null || !node.path(field).isNumber()) {
+            return 0;
+        }
+        double value = node.path(field).asDouble();
+        return Double.isFinite(value) && value > 0 ? value : 0;
     }
 
     private static OpportunityPreview preview(OpportunityEntity item, String location) {

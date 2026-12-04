@@ -17,6 +17,10 @@ management:
       probes:
         enabled: true
 
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [%thread] [%X{requestId:-no-req}] %logger{36} - %msg%n"
+
 spring:
   application:
     name: kalasathi-server
@@ -56,6 +60,12 @@ app:
     auth:
       max-requests: ${AUTH_RATE_LIMIT_MAX_REQUESTS:10}
       window-minutes: ${AUTH_RATE_LIMIT_WINDOW_MINUTES:15}
+    public-api:
+      max-requests: ${PUBLIC_RATE_LIMIT_MAX_REQUESTS:60}
+      window-minutes: ${PUBLIC_RATE_LIMIT_WINDOW_MINUTES:1}
+  ai:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.0-flash}
   security:
     jwt-secret: ${JWT_SECRET:}
     jwt-expiry-minutes: ${JWT_EXPIRY_MINUTES:1440}

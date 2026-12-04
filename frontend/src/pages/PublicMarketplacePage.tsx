@@ -210,8 +210,9 @@ export const PublicMarketplacePage: React.FC<PublicMarketplacePageProps> = ({
   onSelectProduct,
   onEnterStudio
 }) => {
-  const [products, setProducts] = useState<ProductDetail[]>(fallbackHeritageCatalog);
+  const [products, setProducts] = useState<ProductDetail[]>([]);
   const [loading, setLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [quoteProduct, setQuoteProduct] = useState<ProductDetail | null>(null);
@@ -220,27 +221,27 @@ export const PublicMarketplacePage: React.FC<PublicMarketplacePageProps> = ({
   const [quoteSuccessMsg, setQuoteSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function fetchCatalog() {
       try {
         const data = await apiRequest<ProductDetail[]>('/products');
-        if (data && data.length > 0) {
-          // Merge API products with reference fallback to guarantee high-res imagery
-          const apiMap = new Map(data.map((p) => [p.product_id, p]));
-          const combined = [...data];
-          for (const item of fallbackHeritageCatalog) {
-            if (!apiMap.has(item.product_id)) {
-              combined.push(item);
-            }
-          }
-          setProducts(combined);
+        if (active) {
+          setProducts(Array.isArray(data) ? data : []);
+          setCatalogError(null);
         }
-      } catch (err) {
-        console.warn('API catalog currently using authenticated cluster seed:', err);
+      } catch (err: any) {
+        if (active) {
+          setProducts([]);
+          setCatalogError(err?.message || 'Unable to load verified crafts from the catalog API.');
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchCatalog();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const categories = [
@@ -431,6 +432,19 @@ export const PublicMarketplacePage: React.FC<PublicMarketplacePageProps> = ({
           </div>
 
           {/* Products Grid */}
+          {loading ? (
+            <div className="py-12 text-center text-sm text-[#5E576B]">
+              Loading verified GI-tagged crafts...
+            </div>
+          ) : catalogError ? (
+            <div className="p-6 rounded-2xl border border-rose-200 bg-rose-50 text-rose-800 text-sm">
+              {catalogError}
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="p-8 rounded-2xl border border-[#E1D6BE] bg-white text-center text-sm text-[#5E576B]">
+              No certified crafts match your current filter.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pt-4">
             {filteredProducts.map((prod, index) => {
               const imageSrc = prod.image_url ? resolveAssetUrl(prod.image_url) : '/images/2adeba65-a3b6-448a-88bb-71068feed09a.jpg';
@@ -518,6 +532,7 @@ export const PublicMarketplacePage: React.FC<PublicMarketplacePageProps> = ({
               );
             })}
           </div>
+          )}
         </div>
       </section>
 

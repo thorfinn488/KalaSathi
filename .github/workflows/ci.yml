@@ -65,7 +65,7 @@ jobs:
       - name: Audit NPM Dependencies
         run: |
           cd frontend
-          npm audit --audit-level=critical || echo "Audit completed with non-blocking notices"
+          npm audit --audit-level=high
 
   docker-build-check:
     name: Container Build Verification

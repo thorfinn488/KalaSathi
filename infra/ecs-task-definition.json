@@ -1,5 +1,5 @@
 {
-  "family": "sih26090-backend",
+  "family": "kalagiri-backend",
   "networkMode": "awsvpc",
   "requiresCompatibilities": ["FARGATE"],
   "cpu": "512",
@@ -21,7 +21,7 @@
   ],
   "containerDefinitions": [
     {
-      "name": "sih-backend",
+      "name": "kalagiri-backend",
       "image": "REPLACED_BY_CI",
       "essential": true,
       "portMappings": [{ "containerPort": 8000, "protocol": "tcp" }],
@@ -46,7 +46,7 @@
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
-          "awslogs-group": "/ecs/sih26090-backend",
+          "awslogs-group": "/ecs/kalagiri-backend",
           "awslogs-region": "REPLACED_BY_CI",
           "awslogs-stream-prefix": "ecs"
         }

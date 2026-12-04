@@ -1,7 +1,17 @@
 import { ApiResponseEnvelope } from '../types';
+import { isNativeMobileApp } from '../utils/mobile';
 
 const rawApiUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api').trim();
 const API_BASE_URL = rawApiUrl.replace(/\/$/, '');
+
+function getApiRoot(): string {
+  if (isNativeMobileApp() && API_BASE_URL.startsWith('/')) {
+    throw new Error(
+      'Mobile build requires VITE_API_URL to be set to your HTTPS API endpoint (e.g. https://api.kalasathi.in/api).'
+    );
+  }
+  return API_BASE_URL;
+}
 
 export function resolveAssetUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
@@ -18,7 +28,8 @@ export async function apiRequest<T>(
   endpoint: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = localStorage.getItem('sih_auth_token');
+  const apiBase = getApiRoot();
+  const token = localStorage.getItem('kalagiri_auth_token');
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };
@@ -27,12 +38,11 @@ export async function apiRequest<T>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  // Set JSON content-type if body is JSON string
   if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(`${apiBase}${endpoint}`, {
     ...options,
     headers,
   });
@@ -40,7 +50,7 @@ export async function apiRequest<T>(
   const responseBody = await response.text();
   let json: ApiResponseEnvelope<T> | null = null;
   try {
-    json = responseBody ? JSON.parse(responseBody) as ApiResponseEnvelope<T> : null;
+    json = responseBody ? (JSON.parse(responseBody) as ApiResponseEnvelope<T>) : null;
   } catch {
     json = null;
   }

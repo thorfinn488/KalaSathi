@@ -38,20 +38,22 @@ export const B2BQuoteModal: React.FC<B2BQuoteModalProps> = ({ product, onClose, 
     async function fetchQuotePreview() {
       try {
         const preview = await apiRequest<ServerQuotePreview>(
-          `/products/${encodeURIComponent(product.product_id)}/wholesale-quote?quantity=${encodeURIComponent(quantity)}`,
+          `/products/${encodeURIComponent(product.product_id)}/wholesale-quote?quantity=${encodeURIComponent(quantity)}&packaging=${encodeURIComponent(packaging)}`,
         );
         if (!ignore && preview) {
           setServerQuote(preview);
         }
       } catch {
-        // Fallback to local computation
+        if (!ignore) {
+          setServerQuote(null);
+        }
       }
     }
     fetchQuotePreview();
     return () => {
       ignore = true;
     };
-  }, [product.product_id, quantity]);
+  }, [product.product_id, quantity, packaging]);
 
   let discountPercent = 0;
   if (quantity >= 500) discountPercent = 30;
@@ -75,8 +77,11 @@ export const B2BQuoteModal: React.FC<B2BQuoteModalProps> = ({ product, onClose, 
         body: JSON.stringify({
           product_id: product.product_id,
           buyer_name: buyerName.trim(),
+          contact_info: contactInfo.trim(),
           company_name: companyName.trim() || undefined,
-          requirement: `B2B Wholesale Request: ${quantity} units of "${product.catalogue?.name}". Packaging: ${packaging}. Notes: ${customNotes.trim() || 'None'}. Contact: ${contactInfo.trim()}`,
+          quantity,
+          packaging,
+          requirement: `B2B Wholesale Request: ${quantity} units of "${product.catalogue?.name}". Notes: ${customNotes.trim() || 'Standard cluster specification'}`,
         }),
       });
 

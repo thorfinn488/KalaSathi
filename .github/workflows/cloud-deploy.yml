@@ -75,7 +75,7 @@ jobs:
         id: task-def
         with:
           task-definition: ${{ runner.temp }}/task-definition.json
-          container-name: sih-backend
+          container-name: kalagiri-backend
           image: ${{ vars.ECR_REPOSITORY_URI }}:${{ github.sha }}
       - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:

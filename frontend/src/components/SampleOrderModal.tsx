@@ -191,42 +191,7 @@ export const SampleOrderModal: React.FC<SampleOrderModalProps> = ({ product, onC
         await openRazorpayCheckout(order);
       }
     } catch (err: any) {
-      const isOfflineOrUnavailable =
-        !import.meta.env.VITE_API_URL ||
-        err.status === 404 ||
-        err.status === 502 ||
-        err.status === 503 ||
-        err.code === 'INVALID_API_RESPONSE' ||
-        err.message?.includes('unavailable') ||
-        err.message?.includes('Failed to fetch');
-
-      if (isOfflineOrUnavailable) {
-        const fallbackOrderId = 'KS-' + Math.floor(10000 + Math.random() * 90000);
-        const unitPrice = product.pricing?.suggested_price || product.price?.suggested_price || 2450;
-        const totalAmount = unitPrice * quantity;
-        const localOrder: OrderResponse = {
-          order_id: fallbackOrderId,
-          product_name: product.catalogue?.name || 'Heritage Craft Piece',
-          artisan_name: product.artisan_name || 'Verified Master Guild',
-          total_amount: totalAmount,
-          estimated_delivery: 'Within 5-7 Business Days',
-          payment_status: 'PAID',
-          payment_mode: 'sandbox',
-        };
-        saveLocalPlacedOrder({
-          ...localOrder,
-          product_image: product.image_url || product.images?.[0]?.url,
-          cluster_region: product.region,
-          customer_name: customerName.trim(),
-          customer_phone: trimmedPhone,
-          quantity,
-          unit_price: unitPrice,
-        });
-        setConfirmedOrder(localOrder);
-        onSuccess(localOrder);
-        return;
-      }
-      setError(err.message || 'Could not create the order. Please try again.');
+      setError(err?.message || 'Could not create the order. Please try again.');
     } finally {
       setSubmitting(false);
     }

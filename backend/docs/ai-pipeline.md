@@ -1,4 +1,4 @@
-# SIH 26090 - AI Pipeline Integration Guide
+# KalaGiri - AI Pipeline Integration Guide
 
 This document explains the mock AI service layer, background pipeline execution, and the exact contract that a separate AI team must implement when replacing mock functions with real ML/AI models.
 

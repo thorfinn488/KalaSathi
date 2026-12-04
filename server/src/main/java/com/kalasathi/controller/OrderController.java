@@ -42,8 +42,11 @@ public class OrderController {
     }
 
     @GetMapping("/track/{query}")
-    public ApiResponse<List<OrderResponse>> track(@PathVariable String query) {
-        return ApiResponse.success(orderService.track(query));
+    public ApiResponse<List<OrderResponse>> track(
+            @PathVariable String query, Authentication authentication) {
+        String userId = authentication == null ? null : authentication.getName();
+        boolean admin = authentication != null && hasRole(authentication, "ADMIN");
+        return ApiResponse.success(orderService.track(query, userId, admin));
     }
 
     @PostMapping
@@ -60,8 +63,12 @@ public class OrderController {
     @PostMapping("/webhook")
     public ApiResponse<WebhookAcknowledgement> razorpayWebhook(
             @RequestBody byte[] rawBody,
-            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature) {
-        return ApiResponse.success(orderService.handleWebhook(rawBody, signature));
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
+            @RequestHeader(value = "X-Razorpay-Event-Id", required = false) String eventId) {
+        WebhookAcknowledgement ack = (eventId == null || eventId.isBlank())
+                ? orderService.handleWebhook(rawBody, signature)
+                : orderService.handleWebhook(rawBody, signature, eventId);
+        return ApiResponse.success(ack);
     }
 
     @PostMapping("/{id}/payment/sandbox-confirm")

@@ -1,4 +1,4 @@
-# SIH 26090 - API Specification
+# KalaGiri - API Specification
 
 All API responses strictly adhere to the unified response envelope format:
 

@@ -1,6 +1,6 @@
-# SIH 26090 - AI-Driven Market Linkage & Smart Cataloging Backend
+# KalaGiri - AI-Driven Market Linkage & Smart Cataloging Backend
 
-This repository contains the complete `/backend` service for the SIH 26090 project: **"AI-Driven Market Linkage and Smart Cataloging Mobile Application for Marginalized Artisans"**.
+This repository contains the complete `/backend` service for the KalaGiri project: **"AI-Driven Market Linkage and Smart Cataloging Mobile Application for Marginalized Artisans"**.
 
 ## Technical Stack
 - **Language/Framework**: Python 3.11+, FastAPI
@@ -46,7 +46,7 @@ backend/
 
 The project uses a single repository root containing both applications:
 ```text
-sih26090/
+kalagiri/
 ├── backend/   # FastAPI API, database, AI services, and tests
 └── frontend/  # React/Vite web application
 ```
@@ -70,7 +70,7 @@ Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Default local configuration uses SQLite (`sqlite:///./sih26090.db`). The SQLAlchemy schema already persists users, artisans, products, uploaded assets, catalogues, pricing, opportunities, insights, and audit logs. For Supabase PostgreSQL, set `DATABASE_URL` to your Supabase connection string.
+Default local configuration uses SQLite (`sqlite:///./kalagiri.db`). The SQLAlchemy schema already persists users, artisans, products, uploaded assets, catalogues, pricing, opportunities, insights, and audit logs. For Supabase PostgreSQL, set `DATABASE_URL` to your Supabase connection string.
 
 ### 3. Run Database Seed Script
 Populate the database with realistic artisans, products (Phulkari, Madhubani, Bamboo craft, Wooden handicrafts), buyers, market opportunities, and AI insights:
@@ -119,13 +119,13 @@ psql -d your_disposable_database -f scripts/order_management_demo.sql
 ## Order API Development
 Reset the dedicated development database and reapply the API role grants. Run these commands from the backend folder:
 ```powershell
-Set-Location 'C:\Users\drsen\.gemini\antigravity\scratch\sih26090\backend'
+Set-Location 'C:\Users\drsen\.gemini\antigravity\scratch\kalagiri\backend'
 & 'C:\Program Files\PostgreSQL\18\bin\psql.exe' -h 127.0.0.1 -p 5433 -U postgres -d kalasathi_test -w -X -v ON_ERROR_STOP=1 -f scripts\order_management_demo.sql
 & 'C:\Program Files\PostgreSQL\18\bin\psql.exe' -h 127.0.0.1 -p 5433 -U postgres -d kalasathi_test -w -X -v ON_ERROR_STOP=1 -f scripts\order_api_grants.sql
 ```
 Start the separate API on loopback from the backend folder:
 ```powershell
-Set-Location 'C:\Users\drsen\.gemini\antigravity\scratch\sih26090\backend'
+Set-Location 'C:\Users\drsen\.gemini\antigravity\scratch\kalagiri\backend'
 $env:ORDER_DATABASE_URL = 'postgresql://order_api@127.0.0.1:5433/kalasathi_test'
 python -m uvicorn order_api.main:app --host 127.0.0.1 --port 8001
 ```
@@ -135,6 +135,6 @@ In the frontend environment, set VITE_SHOW_ORDER_DASHBOARD and VITE_ENABLE_ORDER
 
 ## Detailed Documentation
 For detailed module specifications:
-- [API Documentation](file:///C:/Users/drsen/.gemini/antigravity/scratch/sih26090/backend/docs/api.md)
-- [Database Schema Documentation](file:///C:/Users/drsen/.gemini/antigravity/scratch/sih26090/backend/docs/database.md)
-- [AI Pipeline Integration Guide](file:///C:/Users/drsen/.gemini/antigravity/scratch/sih26090/backend/docs/ai-pipeline.md)
+- [API Documentation](file:///C:/Users/drsen/.gemini/antigravity/scratch/kalagiri/backend/docs/api.md)
+- [Database Schema Documentation](file:///C:/Users/drsen/.gemini/antigravity/scratch/kalagiri/backend/docs/database.md)
+- [AI Pipeline Integration Guide](file:///C:/Users/drsen/.gemini/antigravity/scratch/kalagiri/backend/docs/ai-pipeline.md)

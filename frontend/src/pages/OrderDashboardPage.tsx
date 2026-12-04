@@ -26,7 +26,7 @@ interface DashboardData {
 const ORDER_API_BASE_URL = (import.meta.env.VITE_ORDER_API_BASE_URL || '/demo-api').replace(/\/$/, '');
 
 async function getJson<T>(path: string): Promise<T> {
-  const token = localStorage.getItem('sih_auth_token');
+  const token = localStorage.getItem('kalagiri_auth_token');
   const response = await fetch(`${ORDER_API_BASE_URL}${path}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });

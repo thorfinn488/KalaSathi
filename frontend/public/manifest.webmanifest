@@ -1,0 +1,21 @@
+{
+  "name": "KalaSathi",
+  "short_name": "KalaSathi",
+  "description": "Artisan-first business manager and GI-tagged heritage craft marketplace.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF5EA",
+  "theme_color": "#1B2352",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-# SIH 26090 - Database Schema Documentation
+# KalaGiri - Database Schema Documentation
 
 The database schema consists of **11 tables** designed for high modularity, transactional consistency, and strict referential integrity.
 

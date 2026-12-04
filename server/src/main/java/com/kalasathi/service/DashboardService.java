@@ -54,13 +54,19 @@ public class DashboardService {
     public Summary summary(String userId) {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "User session not found", HttpStatus.UNAUTHORIZED));
-        List<ProductEntity> rows = user.getRole() == UserEntity.Role.ARTISAN
+        if (user.getRole() == UserEntity.Role.BUYER) {
+            throw new ApiException(
+                    "FORBIDDEN",
+                    "Artisan studio dashboard is restricted to Artisan and Admin accounts.",
+                    HttpStatus.FORBIDDEN);
+        }
+        boolean isArtisan = user.getRole() == UserEntity.Role.ARTISAN;
+        List<ProductEntity> rows = isArtisan
                 ? productRepository.findAllByArtisan_IdOrderByCreatedAtDesc(userId)
                 : productRepository.findAllByOrderByCreatedAtDesc();
-        List<ProductResponse> allProducts = productService.list();
-        if (user.getRole() == UserEntity.Role.ARTISAN) {
-            allProducts = allProducts.stream().filter(product -> product.artisan_id().equals(userId)).toList();
-        }
+        List<ProductResponse> allProducts = isArtisan
+                ? productService.listForArtisan(userId)
+                : productService.list();
         List<ProductResponse> recent = allProducts.stream().limit(5).toList();
 
         int ready = 0;
@@ -107,12 +113,15 @@ public class DashboardService {
                 .sorted(Comparator.comparingInt(CategoryTrend::products).reversed().thenComparing(CategoryTrend::name))
                 .toList();
 
-        List<OpportunityEntity> opportunities = opportunityRepository.findAllByOrderByCreatedAtDesc().stream()
-                .filter(opportunity -> user.getRole() != UserEntity.Role.ARTISAN
-                        || opportunity.getProduct() != null
-                        && opportunity.getProduct().getArtisan() != null
-                        && userId.equals(opportunity.getProduct().getArtisan().getId()))
-                .toList();
+        List<OpportunityEntity> opportunities;
+        if (isArtisan) {
+            List<String> artisanProductIds = rows.stream().map(ProductEntity::getId).toList();
+            opportunities = artisanProductIds.isEmpty()
+                    ? List.of()
+                    : opportunityRepository.findAllByProduct_IdInOrderByCreatedAtDesc(artisanProductIds);
+        } else {
+            opportunities = opportunityRepository.findAllByOrderByCreatedAtDesc();
+        }
         List<Double> matchScores = opportunities.stream().map(item -> (double) item.getMatchScore()).toList();
 
         return new Summary(

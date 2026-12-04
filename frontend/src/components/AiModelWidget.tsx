@@ -12,10 +12,9 @@ export const AiModelWidget: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<any>('/predict', {
+      const data = await apiRequest<{ model?: string; output: string }>('/ai/predict', {
         method: 'POST',
         body: JSON.stringify({ prompt: input }),
-        headers: { 'Content-Type': 'application/json' },
       });
       setResponse(data.output);
     } catch (err: any) {

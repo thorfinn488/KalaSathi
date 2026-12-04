@@ -339,48 +339,14 @@ function normalizeServerOrder(serverOrder: any): DetailedOrder {
   };
 }
 
-// Master search function: searches server API first, falls back to local and seeds
+// Master search function: queries the real backend tracking API
 export async function searchTrackingOrders(query: string): Promise<DetailedOrder[]> {
-  const cleanQuery = query.trim().toUpperCase();
-  const digitsOnly = query.replace(/\D/g, '');
+  const trimmed = query.trim();
+  if (!trimmed) return [];
 
-  let serverResults: DetailedOrder[] = [];
-
-  try {
-    const raw = await apiRequest<any[]>(`/orders/track/${encodeURIComponent(query.trim())}`);
-    if (Array.isArray(raw) && raw.length > 0) {
-      serverResults = raw.map(normalizeServerOrder);
-    }
-  } catch (err) {
-    // Backend may be offline or 404 in preview/demo mode
-    console.info('Server track query returned no results, consulting local and seed catalog:', err);
+  const raw = await apiRequest<any[]>(`/orders/track/${encodeURIComponent(trimmed)}`);
+  if (!Array.isArray(raw)) {
+    return [];
   }
-
-  // Local storage orders
-  const localOrders = getLocalPlacedOrders();
-
-  // Combine seed orders and local orders
-  const allOffline = [...localOrders, ...SEED_TRACKING_ORDERS];
-
-  const matchedOffline = allOffline.filter((order) => {
-    const orderIdMatch = order.order_id.toUpperCase().includes(cleanQuery);
-    const phoneMatch =
-      digitsOnly.length >= 4 && order.customer_phone?.replace(/\D/g, '').includes(digitsOnly);
-    const artisanMatch = order.artisan_name.toUpperCase().includes(cleanQuery);
-    const productMatch = order.product_name.toUpperCase().includes(cleanQuery);
-    return orderIdMatch || phoneMatch || artisanMatch || productMatch;
-  });
-
-  // Deduplicate by order_id
-  const seen = new Set<string>();
-  const combined: DetailedOrder[] = [];
-
-  for (const item of [...serverResults, ...matchedOffline]) {
-    if (!seen.has(item.order_id)) {
-      seen.add(item.order_id);
-      combined.push(item);
-    }
-  }
-
-  return combined;
+  return raw.map(normalizeServerOrder);
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -215,11 +216,13 @@ function MainApp() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
-        <MainApp />
-        {import.meta.env.PROD && <SpeedInsights />}
-      </LanguageProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <LanguageProvider>
+          <MainApp />
+          {import.meta.env.PROD && <SpeedInsights />}
+        </LanguageProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

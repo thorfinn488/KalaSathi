@@ -3,12 +3,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str = "sqlite:///./sih26090.db"
+    DATABASE_URL: str = "sqlite:///./kalagiri.db"
     SUPABASE_URL: str = ""
     SUPABASE_KEY: str = ""
     GEMINI_API_KEY: str = ""
     GROQ_API_KEY: str = ""
-    JWT_SECRET: str = "dev_secret_key_sih26090_change_in_production_12345"
+    JWT_SECRET: str = "dev_secret_key_kalagiri_change_in_production_12345"
     JWT_EXPIRY_MINUTES: int = 1440
     STORAGE_BACKEND: str = "local"  # "local" | "supabase"
     MAX_IMAGE_SIZE_MB: int = 10

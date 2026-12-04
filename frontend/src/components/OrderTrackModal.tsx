@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   searchTrackingOrders,
   DetailedOrder,
-  SEED_TRACKING_ORDERS,
   getLocalPlacedOrders,
 } from '../utils/orderTracking';
 import {
@@ -181,49 +180,28 @@ export const OrderTrackModal: React.FC<OrderTrackModalProps> = ({ onClose, initi
           </button>
         </form>
 
-        {/* Quick Demo & Recent Order Chips */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-            <span>Quick-Track Samples &amp; Recent Orders:</span>
-            <span className="text-[10px] text-stone-400 font-normal">Click any tag to test</span>
+        {/* Recent Orders Placed on This Device */}
+        {recentLocalOrders.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-stone-500 uppercase tracking-wider">
+              <span>Recent Orders:</span>
+              <span className="text-[10px] text-stone-400 font-normal">Click an order ID to track</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {recentLocalOrders.slice(0, 4).map((order) => (
+                <button
+                  key={order.order_id}
+                  type="button"
+                  onClick={() => handleChipClick(order.order_id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100/70 border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-200/70 transition shadow-2xs"
+                >
+                  <Package className="w-3 h-3 text-amber-700" />
+                  <span>{order.order_id}</span>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {recentLocalOrders.slice(0, 2).map((order) => (
-              <button
-                key={order.order_id}
-                type="button"
-                onClick={() => handleChipClick(order.order_id)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100/70 border border-amber-300 text-[11px] font-bold text-amber-900 hover:bg-amber-200/70 transition shadow-2xs"
-              >
-                <Package className="w-3 h-3 text-amber-700" />
-                <span>Your Order: {order.order_id}</span>
-              </button>
-            ))}
-
-            {SEED_TRACKING_ORDERS.map((seed) => (
-              <button
-                key={seed.order_id}
-                type="button"
-                onClick={() => handleChipClick(seed.order_id)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-medium transition shadow-2xs ${
-                  selectedOrder?.order_id === seed.order_id
-                    ? 'bg-heritage-navy text-white border-heritage-navy'
-                    : 'bg-white border-stone-200 text-stone-700 hover:bg-stone-50 hover:border-stone-300'
-                }`}
-              >
-                <span className="font-mono font-bold">{seed.order_id}</span>
-                <span className="text-stone-400">·</span>
-                <span>
-                  {seed.delivery_status === 'SHIPPED'
-                    ? 'In Transit'
-                    : seed.delivery_status === 'QUALITY_CHECK'
-                    ? 'GI Lab Check'
-                    : 'Delivered'}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
 
         {/* Error State */}
         {error && (

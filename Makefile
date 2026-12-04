@@ -37,6 +37,9 @@ prod-up:
 prod-down:
 	docker compose -f docker-compose.prod.yml down
 
+backup:
+	./scripts/ops/backup-postgres.sh
+
 clean:
 	mvn -f server/pom.xml clean
 	rm -rf frontend/dist

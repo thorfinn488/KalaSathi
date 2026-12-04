@@ -17,7 +17,7 @@ from app.api.v1 import auth, products, dashboard, admin
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(
-    title="SIH 26090 - AI-Driven Market Linkage Backend",
+    title="KalaGiri - AI-Driven Market Linkage Backend",
     description="Backend API for AI-Driven Market Linkage & Smart Cataloging Mobile Application for Marginalized Artisans.",
     version="1.0.0",
 )
@@ -72,7 +72,7 @@ app.include_router(ai.router, prefix="/api")
 def health_check():
     return {
         "status": "healthy",
-        "service": "SIH 26090 Backend",
+        "service": "KalaGiri Backend",
         "storage_backend": settings.STORAGE_BACKEND,
     }
 

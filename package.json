@@ -11,6 +11,9 @@
     "build": "mvn -f server/pom.xml package -DskipTests && npm run build --prefix frontend",
     "build:server": "mvn -f server/pom.xml package -DskipTests",
     "build:frontend": "npm run build --prefix frontend",
+    "mobile:sync": "npm run mobile:sync --prefix frontend",
+    "mobile:android": "npm run mobile:android --prefix frontend",
+    "mobile:ios": "npm run mobile:ios --prefix frontend",
     "start": "java -jar server/target/kalasathi-server-1.0.0-SNAPSHOT.jar",
     "test": "mvn -f server/pom.xml test && npm run test:ui --prefix frontend"
   },
