@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { apiRequest } from '../api/client';
+import { OtpVerificationCard } from '../components/ui/OtpVerificationCard';
 import {
   Phone,
+  Mail,
   Lock,
   LogIn,
   UserCheck,
@@ -32,6 +35,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [activeQuickRole, setActiveQuickRole] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<'password' | 'otp'>('password');
+  const [otpChannel, setOtpChannel] = useState<'phone' | 'email'>('phone');
+  const [otpDestination, setOtpDestination] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [simulatedCode, setSimulatedCode] = useState<string | undefined>(undefined);
+  const [otpVerifiedMsg, setOtpVerifiedMsg] = useState<string | null>(null);
 
   const handlePasswordSubmit = async (
     e?: React.FormEvent,
@@ -57,6 +66,59 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
     setPassword('Password123');
     setActiveQuickRole(roleName);
     await handlePasswordSubmit(undefined, demoPhone, 'Password123');
+  };
+
+  const handleSendOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setError(null);
+    setOtpVerifiedMsg(null);
+    setSubmitting(true);
+    try {
+      const res = await apiRequest<{
+        channel: 'phone' | 'email';
+        destination: string;
+        delivered: boolean;
+        provider: string;
+        simulated_code?: string | null;
+      }>('/auth/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          channel: otpChannel,
+          destination: otpDestination.trim(),
+        }),
+      });
+      setSimulatedCode(res.simulated_code ?? undefined);
+      setOtpSent(true);
+    } catch (err: any) {
+      setError(err?.message || 'Failed to send verification code.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (code: string) => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      await apiRequest<{ verified: boolean }>('/auth/verify-otp', {
+        method: 'POST',
+        body: JSON.stringify({
+          channel: otpChannel,
+          destination: otpDestination.trim(),
+          code,
+        }),
+      });
+      setOtpSent(false);
+      setOtpVerifiedMsg(`Verified ${otpDestination.trim()}! You can now sign in with your password.`);
+      if (otpChannel === 'phone') {
+        setPhone(otpDestination.trim());
+      }
+      setAuthMode('password');
+    } catch (err: any) {
+      setError(err?.message || 'Invalid verification code.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -148,12 +210,115 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
             </div>
           </div>
 
+          {otpVerifiedMsg && (
+            <div className="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl flex items-start gap-2.5 text-emerald-800 text-xs" role="status">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <p className="font-medium leading-relaxed">{otpVerifiedMsg}</p>
+            </div>
+          )}
+
           {error && (
             <div className="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl flex items-start gap-2.5 text-rose-800 text-xs" role="alert">
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <p className="font-medium leading-relaxed">{error}</p>
             </div>
           )}
+
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-heritage-bg/70 border border-heritage-border">
+            <button
+              type="button"
+              onClick={() => { setAuthMode('password'); setError(null); }}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                authMode === 'password'
+                  ? 'bg-white text-heritage-navy shadow-xs'
+                  : 'text-stone-500 hover:text-heritage-navy'
+              }`}
+            >
+              Password Login
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('otp'); setError(null); }}
+              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all ${
+                authMode === 'otp'
+                  ? 'bg-white text-heritage-navy shadow-xs'
+                  : 'text-stone-500 hover:text-heritage-navy'
+              }`}
+            >
+              Verify Phone / Email OTP
+            </button>
+          </div>
+
+          {authMode === 'otp' ? (
+            otpSent ? (
+              <OtpVerificationCard
+                channel={otpChannel}
+                destination={otpDestination.trim()}
+                expectedCode={simulatedCode}
+                onVerify={handleVerifyOtp}
+                onResend={() => handleSendOtp()}
+                onBack={() => { setOtpSent(false); setError(null); }}
+                loading={submitting}
+                error={error}
+              />
+            ) : (
+              <form onSubmit={handleSendOtp} className="space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setOtpChannel('phone'); setOtpDestination(''); setError(null); }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      otpChannel === 'phone'
+                        ? 'border-terracotta-500 bg-amber-50/60 text-terracotta-700'
+                        : 'border-heritage-border bg-white text-stone-600'
+                    }`}
+                  >
+                    <Phone className="w-3.5 h-3.5" /> Phone SMS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setOtpChannel('email'); setOtpDestination(''); setError(null); }}
+                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      otpChannel === 'email'
+                        ? 'border-terracotta-500 bg-amber-50/60 text-terracotta-700'
+                        : 'border-heritage-border bg-white text-stone-600'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Email
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-1">
+                    {otpChannel === 'phone' ? 'Phone Number' : 'Email Address'}
+                  </label>
+                  <div className="relative">
+                    {otpChannel === 'phone' ? (
+                      <Phone className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+                    ) : (
+                      <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 top-3.5" />
+                    )}
+                    <input
+                      type={otpChannel === 'phone' ? 'tel' : 'email'}
+                      required
+                      value={otpDestination}
+                      onChange={(e) => setOtpDestination(e.target.value)}
+                      placeholder={otpChannel === 'phone' ? 'Enter 10-digit phone number' : 'Enter your email address'}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-heritage-border bg-heritage-bg/50 text-heritage-navy font-medium text-sm focus:border-terracotta-500 focus:bg-white outline-none transition-all"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 px-4 bg-gradient-to-r from-terracotta-500 to-amber-600 hover:from-terracotta-600 hover:to-amber-700 text-white font-black rounded-xl shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                >
+                  {submitting ? 'Sending OTP...' : 'Send 6-Digit OTP'}
+                </button>
+              </form>
+            )
+          ) : (
 
           <motion.div
             initial={{ opacity: 0, y: 6 }}
@@ -254,6 +419,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
               </button>
             </form>
           </motion.div>
+          )}
 
           <div className="pt-4 border-t border-heritage-border/80 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             <p className="text-stone-500">

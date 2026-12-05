@@ -33,4 +33,18 @@ public final class AuthDtos {
             return new UserResponse(user.getId(), user.getName(), user.getRole(), user.getPhone());
         }
     }
+
+    public record SendOtpRequest(
+            @NotBlank String channel,
+            @NotBlank String destination) {
+    }
+
+    public record VerifyOtpRequest(
+            @NotBlank String channel,
+            @NotBlank String destination,
+            @NotBlank @Size(min = 6, max = 6, message = "OTP must be 6 digits") String code) {
+    }
+
+    public record VerifyOtpResponse(boolean verified, String channel, String destination) {
+    }
 }

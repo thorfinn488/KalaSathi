@@ -93,7 +93,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/health", "/actuator/health", "/api/media/**",
-                                "/api/auth/register", "/api/auth/login")
+                                "/api/auth/register", "/api/auth/login", "/api/auth/send-otp", "/api/auth/verify-otp")
                         .permitAll()
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*",
