@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Award,
   KeyRound,
+  Fingerprint,
 } from 'lucide-react';
 
 interface LoginPageProps {
@@ -26,7 +27,12 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegister }) => {
-  const { login } = useAuth();
+  const {
+    login,
+    sessionError,
+    biometricLoginEnabled,
+    unlockWithBiometrics,
+  } = useAuth();
   const { t } = useLanguage();
   const showDemoProfiles = import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === 'true';
 
@@ -66,6 +72,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
     setPassword('Password123');
     setActiveQuickRole(roleName);
     await handlePasswordSubmit(undefined, demoPhone, 'Password123');
+  };
+
+  const handleBiometricUnlock = async () => {
+    setSubmitting(true);
+    await unlockWithBiometrics();
+    setSubmitting(false);
   };
 
   const handleSendOtp = async (e?: React.FormEvent) => {
@@ -222,6 +234,24 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
               <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
               <p className="font-medium leading-relaxed">{error}</p>
             </div>
+          )}
+
+          {sessionError && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900" role="alert">
+              {sessionError}
+            </div>
+          )}
+
+          {biometricLoginEnabled && (
+            <button
+              type="button"
+              onClick={() => void handleBiometricUnlock()}
+              disabled={submitting}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-heritage-border bg-heritage-ivory px-4 py-3 text-sm font-bold text-heritage-navy disabled:opacity-60"
+            >
+              <Fingerprint className="h-5 w-5" aria-hidden="true" />
+              {submitting ? 'Verifying…' : 'Continue with biometrics'}
+            </button>
           )}
 
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-heritage-bg/70 border border-heritage-border">

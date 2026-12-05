@@ -16,10 +16,12 @@ import {
   Truck,
   MapPin,
   Bell,
-  Sparkles
+  Sparkles,
+  Fingerprint,
 } from 'lucide-react';
 import { OrderTrackModal } from './OrderTrackModal';
 import { NotificationModal } from './NotificationModal';
+import { isNativeMobileApp } from '../utils/mobile';
 
 interface NavbarProps {
   currentTab: string;
@@ -27,7 +29,13 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => {
-  const { user, logout } = useAuth();
+  const {
+    user,
+    logout,
+    biometricLoginEnabled,
+    enableBiometricLogin,
+    disableBiometricLogin,
+  } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showTrackModal, setShowTrackModal] = useState(false);
@@ -137,6 +145,19 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
                   <span className="text-xs font-bold text-[#1F1A2E] truncate max-w-[130px]">{user.name}</span>
                   <span className="text-[9px] font-bold text-[#B5532F] uppercase tracking-wider">{user.role}</span>
                 </div>
+                {isNativeMobileApp() && (
+                  <button
+                    type="button"
+                    onClick={() => void (
+                      biometricLoginEnabled ? disableBiometricLogin() : enableBiometricLogin()
+                    )}
+                    title={biometricLoginEnabled ? 'Disable biometric sign-in' : 'Enable biometric sign-in'}
+                    aria-label={biometricLoginEnabled ? 'Disable biometric sign-in' : 'Enable biometric sign-in'}
+                    className="rounded-full p-2 text-[#5E576B] transition-all hover:bg-[#FFFFFF] hover:text-[#1B2352]"
+                  >
+                    <Fingerprint className={`h-4 w-4 ${biometricLoginEnabled ? 'text-emerald-700' : ''}`} />
+                  </button>
+                )}
                 <button
                   onClick={logout}
                   title={t.logout}

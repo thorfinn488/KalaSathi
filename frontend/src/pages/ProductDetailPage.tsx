@@ -3,10 +3,13 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ProductDetail, Opportunity } from '../types';
 import { apiRequest, resolveAssetUrl } from '../api/client';
-import { ArrowLeft, Edit3, IndianRupee, Tag, Building2, MapPin, Sparkles, CheckCircle2, ShieldCheck, Volume2, ChevronDown, ChevronUp, Award, ShoppingBag, ShoppingCart } from 'lucide-react';
+import { ArrowLeft, Edit3, IndianRupee, Tag, Building2, MapPin, Sparkles, CheckCircle2, ShieldCheck, Volume2, ChevronDown, ChevronUp, Award, ShoppingBag, ShoppingCart, Share2, Download } from 'lucide-react';
 import { B2BQuoteModal } from '../components/B2BQuoteModal';
 import { SampleOrderModal } from '../components/SampleOrderModal';
 import { ProvenanceCertificateModal } from '../components/ProvenanceCertificateModal';
+import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { downloadAndShareImage } from '../utils/nativeFileShare';
 
 interface ProductDetailPageProps {
   productId: string;
@@ -38,6 +41,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productId,
   const [showSampleModal, setShowSampleModal] = useState(false);
   const [showCertModal, setShowCertModal] = useState(false);
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [sharingImage, setSharingImage] = useState(false);
 
   useEffect(() => {
     async function loadDetail() {
@@ -125,6 +130,60 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productId,
     }
   };
 
+  const handleShareProduct = async () => {
+    try {
+      const baseUrl = import.meta.env.VITE_APP_URL;
+      if (Capacitor.isNativePlatform() && (!baseUrl || !import.meta.env.VITE_APP_LINK_HOST)) {
+        throw new Error('Configure VITE_APP_URL and VITE_APP_LINK_HOST before sharing mobile links.');
+      }
+
+      const productBase = new URL(baseUrl || window.location.origin);
+      if (Capacitor.isNativePlatform()) {
+        const expectedHost = new URL(`https://${import.meta.env.VITE_APP_LINK_HOST}`).host;
+        if (productBase.protocol !== 'https:' || productBase.host !== expectedHost) {
+          throw new Error('VITE_APP_URL must be HTTPS and match the configured VITE_APP_LINK_HOST.');
+        }
+      }
+
+      const productUrl = new URL(`/products/${encodeURIComponent(productId)}`, productBase).toString();
+      const title = product.catalogue?.name || 'KalaSathi craft';
+      const text = product.catalogue?.description || 'Discover this handcrafted product on KalaSathi.';
+
+      if (Capacitor.isNativePlatform()) {
+        await Share.share({ title, text, url: productUrl, dialogTitle: 'Share KalaSathi craft' });
+      } else if (navigator.share) {
+        await navigator.share({ title, text, url: productUrl });
+      } else {
+        await navigator.clipboard.writeText(productUrl);
+        setActionSuccessMsg('Product link copied to clipboard.');
+        setTimeout(() => setActionSuccessMsg(null), 4000);
+      }
+
+      setShareError(null);
+    } catch (shareError) {
+      if (shareError instanceof DOMException && shareError.name === 'AbortError') return;
+      console.error('Unable to share the KalaSathi product.', shareError);
+      setShareError('The product could not be shared. Please try again.');
+    }
+  };
+
+  const handleShareProductImage = async () => {
+    if (!product.image_url) return;
+
+    setSharingImage(true);
+    setShareError(null);
+    try {
+      const imageUrl = resolveAssetUrl(product.image_url);
+      if (!imageUrl) throw new Error('The product image URL is unavailable.');
+      await downloadAndShareImage(imageUrl, productId);
+    } catch (shareError) {
+      console.error('Unable to download and share the KalaSathi product image.', shareError);
+      setShareError(shareError instanceof Error ? shareError.message : 'The image could not be shared.');
+    } finally {
+      setSharingImage(false);
+    }
+  };
+
   if (loading) return <div className="text-center py-20 text-stone-500 font-serif text-lg">Loading master craft details...</div>;
   if (error || !product) {
     return (
@@ -159,6 +218,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productId,
           {actionSuccessMsg}
         </div>
       )}
+      {shareError && (
+        <div className="fixed top-20 left-4 right-4 z-50 mx-auto max-w-lg rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">
+          {shareError}
+        </div>
+      )}
 
       {/* Back Header */}
       <button
@@ -189,6 +253,28 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({ productId,
               <span className="text-xs font-bold uppercase tracking-wider text-stone-500">Status</span>
               <span className="gi-badge">{product.status}</span>
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => void handleShareProduct()}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-heritage-sand bg-white px-3 py-2 text-xs font-bold text-heritage-navy"
+              aria-label="Share product link"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" /> Share product
+            </button>
+            {Capacitor.isNativePlatform() && product.image_url && (
+              <button
+                type="button"
+                onClick={() => void handleShareProductImage()}
+                disabled={sharingImage}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-heritage-sand bg-white px-3 py-2 text-xs font-bold text-heritage-navy disabled:opacity-60"
+                aria-label="Download and share product image"
+              >
+                <Download className="h-4 w-4" aria-hidden="true" />
+                {sharingImage ? 'Preparing…' : 'Share image'}
+              </button>
+            )}
           </div>
 
           {/* Direct Commercial Actions */}
