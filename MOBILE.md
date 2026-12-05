@@ -20,8 +20,8 @@ Copy `frontend/.env.example` to an untracked environment file such as `frontend/
 
 ```env
 VITE_API_URL=https://your-spring-api-host.example/api
-VITE_APP_URL=https://kala-sathi-monkey-d-ayu.vercel.app
-VITE_APP_LINK_HOST=kala-sathi-monkey-d-ayu.vercel.app
+VITE_APP_URL=https://kala-sathi.vercel.app
+VITE_APP_LINK_HOST=kala-sathi.vercel.app
 ```
 
 The app domain above was confirmed for production links. `VITE_API_URL` still needs the actual HTTPS URL for the selected Spring Boot API. The Vercel `/api` route in `vercel.json` currently targets the Python `backend/` service, not `server/`; do not use that route as the Spring API URL. Include `capacitor://localhost` and `https://localhost` in the Spring API CORS allowlist (iOS and Android origins). Never commit credentials or environment files.
