@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
@@ -15,14 +17,108 @@ import { AdminPage } from './pages/AdminPage';
 import { PublicMarketplacePage } from './pages/PublicMarketplacePage';
 import { AiAssistantPage } from './pages/AiAssistantPage';
 import { HeritageMapPage } from './pages/HeritageMapPage';
+import { MobileRuntime } from './components/MobileRuntime';
+import { resolveMobileRoute } from './utils/mobileLinks';
 
 const showOrderDashboard = import.meta.env.VITE_SHOW_ORDER_DASHBOARD === 'true';
 
+interface NavigationEntry {
+  tab: string;
+  productId: string | null;
+}
+
 function MainApp() {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionError } = useAuth();
   const { language, setLanguage } = useLanguage();
-  const [currentTab, setCurrentTab] = useState<string>('marketplace');
-  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [navigation, setNavigation] = useState<NavigationEntry[]>([
+    { tab: 'marketplace', productId: null },
+  ]);
+  const currentEntry = navigation[navigation.length - 1];
+  const currentTab = currentEntry.tab;
+  const selectedProductId = currentEntry.productId;
+
+  const setCurrentTab = useCallback((tab: string, productId: string | null = null) => {
+    setNavigation((previous) => {
+      const current = previous[previous.length - 1];
+      if (current.tab === tab && current.productId === productId) return previous;
+      return [...previous, { tab, productId }];
+    });
+  }, []);
+
+  const navigateBack = useCallback(() => {
+    setNavigation((previous) => {
+      if (previous.length > 1) return previous.slice(0, -1);
+      return previous;
+    });
+    if (navigation.length === 1 && Capacitor.getPlatform() === 'android') {
+      void CapacitorApp.exitApp().catch((error: unknown) => {
+        console.error('Unable to close the mobile app.', error);
+      });
+    }
+  }, [navigation.length]);
+
+  const openMobileUrl = useCallback((url: string) => {
+    const route = resolveMobileRoute(url, import.meta.env.VITE_APP_LINK_HOST || '');
+    if (!route) return;
+
+    if (route.tab === 'product-detail' && route.productId) {
+      setNavigation([
+        { tab: 'marketplace', productId: null },
+        { tab: 'product-detail', productId: route.productId },
+      ]);
+      return;
+    }
+
+    const protectedTabs = ['dashboard', 'add-product', 'opportunities', 'ai-assistant', 'admin'];
+    const destination = !loading && !user && protectedTabs.includes(route.tab)
+      ? 'login'
+      : route.tab;
+    setNavigation([{ tab: destination, productId: null }]);
+  }, [loading, user]);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let active = true;
+    let removeBackButton: (() => Promise<void>) | undefined;
+    let removeUrlOpen: (() => Promise<void>) | undefined;
+
+    const addListeners = async () => {
+      try {
+        const backListener = await CapacitorApp.addListener('backButton', navigateBack);
+        const urlListener = await CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+          if (active) openMobileUrl(url);
+        });
+        if (!active) {
+          await backListener.remove();
+          await urlListener.remove();
+          return;
+        }
+
+        removeBackButton = () => backListener.remove();
+        removeUrlOpen = () => urlListener.remove();
+        const launchUrl = await CapacitorApp.getLaunchUrl();
+        if (active && launchUrl?.url) openMobileUrl(launchUrl.url);
+      } catch (error) {
+        console.error('Unable to initialize mobile navigation listeners.', error);
+      }
+    };
+
+    void addListeners();
+    return () => {
+      active = false;
+      if (removeBackButton) void removeBackButton();
+      if (removeUrlOpen) void removeUrlOpen();
+    };
+  }, [navigateBack, openMobileUrl]);
+
+  useEffect(() => {
+    if (loading || user) return;
+    const protectedTabs = ['dashboard', 'add-product', 'opportunities', 'ai-assistant', 'admin'];
+    if (protectedTabs.includes(currentTab)) {
+      setNavigation([{ tab: 'login', productId: null }]);
+    }
+  }, [currentTab, loading, user]);
 
   if (loading) {
     return (
@@ -59,13 +155,17 @@ function MainApp() {
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF5EA] text-[#1F1A2E]">
       <Navbar currentTab={currentTab} setCurrentTab={setCurrentTab} />
+      {sessionError && (
+        <p className="bg-rose-50 px-4 py-3 text-center text-sm text-rose-800" role="alert">
+          {sessionError}
+        </p>
+      )}
 
       <main className="flex-1 pb-16">
         {currentTab === 'marketplace' && (
           <PublicMarketplacePage
             onSelectProduct={(id) => {
-              setSelectedProductId(id);
-              setCurrentTab('product-detail');
+              setCurrentTab('product-detail', id);
             }}
             onEnterStudio={() => setCurrentTab('login')}
           />
@@ -81,8 +181,7 @@ function MainApp() {
           <DashboardPage
             onAddProduct={() => setCurrentTab('add-product')}
             onSelectProduct={(id) => {
-              setSelectedProductId(id);
-              setCurrentTab('product-detail');
+              setCurrentTab('product-detail', id);
             }}
           />
         )}
@@ -94,8 +193,7 @@ function MainApp() {
         {currentTab === 'add-product' && (user?.role === 'ARTISAN' || user?.role === 'ADMIN') && (
           <AddProductPage
             onComplete={(id) => {
-              setSelectedProductId(id);
-              setCurrentTab('product-detail');
+              setCurrentTab('product-detail', id);
             }}
             onCancel={() => setCurrentTab('dashboard')}
           />
@@ -104,7 +202,7 @@ function MainApp() {
         {currentTab === 'product-detail' && selectedProductId && (
           <ProductDetailPage
             productId={selectedProductId}
-            onBack={() => setCurrentTab(user ? 'dashboard' : 'marketplace')}
+            onBack={navigateBack}
           />
         )}
 
@@ -219,8 +317,10 @@ export default function App() {
     <ErrorBoundary>
       <AuthProvider>
         <LanguageProvider>
-          <MainApp />
-          {import.meta.env.PROD && <SpeedInsights />}
+          <MobileRuntime>
+            <MainApp />
+          </MobileRuntime>
+          {import.meta.env.PROD && !Capacitor.isNativePlatform() && <SpeedInsights />}
         </LanguageProvider>
       </AuthProvider>
     </ErrorBoundary>

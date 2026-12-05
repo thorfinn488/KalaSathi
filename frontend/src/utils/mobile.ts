@@ -1,56 +1,38 @@
-interface CapacitorBridge {
-  isNativePlatform?: () => boolean;
-  getPlatform?: () => string;
-  Plugins?: {
-    App?: {
-      addListener?: (
-        event: string,
-        cb: (data: { canGoBack?: boolean }) => void
-      ) => void;
-      exitApp?: () => void;
-    };
-    StatusBar?: {
-      setBackgroundColor?: (opts: { color: string }) => Promise<void>;
-    };
-    SplashScreen?: {
-      hide?: () => Promise<void>;
-    };
-  };
-}
-
-declare global {
-  interface Window {
-    Capacitor?: CapacitorBridge;
-  }
-}
+import { SplashScreen } from '@capacitor/splash-screen';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { Capacitor } from '@capacitor/core';
 
 export function isNativeMobileApp(): boolean {
-  if (typeof window === 'undefined') return false;
-  if (window.Capacitor?.isNativePlatform?.()) return true;
-  return window.location.protocol === 'capacitor:';
+  return typeof window !== 'undefined' && Capacitor.isNativePlatform();
 }
 
-export function initMobileShell(): void {
+export function initMobileShell(): () => void {
   if (typeof window === 'undefined' || !isNativeMobileApp()) {
-    return;
+    return () => {};
   }
 
   document.documentElement.classList.add('native-mobile');
-  const plugins = window.Capacitor?.Plugins;
+  const applyStatusBarTheme = () => {
+    const darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const color = darkMode ? '#14101E' : '#FAF5EA';
+    const style = darkMode ? Style.Dark : Style.Light;
+    void StatusBar.setBackgroundColor({ color }).catch((error: unknown) => {
+      console.error('Unable to set the native status bar color.', error);
+    });
+    void StatusBar.setStyle({ style }).catch((error: unknown) => {
+      console.error('Unable to set the native status bar style.', error);
+    });
+  };
 
-  plugins?.StatusBar?.setBackgroundColor?.({ color: '#1B2352' }).catch(() => {
-    // StatusBar plugin optional outside native runtime
+  const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+  applyStatusBarTheme();
+  colorScheme.addEventListener('change', applyStatusBarTheme);
+  void SplashScreen.hide().catch((error: unknown) => {
+    console.error('Unable to hide the native splash screen.', error);
   });
 
-  plugins?.SplashScreen?.hide?.().catch(() => {
-    // SplashScreen plugin optional
-  });
-
-  plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
-    if (canGoBack && window.history.length > 1) {
-      window.history.back();
-    } else {
-      plugins.App?.exitApp?.();
-    }
-  });
+  return () => {
+    colorScheme.removeEventListener('change', applyStatusBarTheme);
+    document.documentElement.classList.remove('native-mobile');
+  };
 }

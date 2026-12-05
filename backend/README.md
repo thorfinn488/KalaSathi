@@ -102,6 +102,8 @@ When Vercel serves the frontend separately from FastAPI, set the Vercel project'
 
 The backend's default CORS origins include `https://kala-sathi.vercel.app`. If `CORS_ORIGINS` is explicitly set in the backend deployment, include that exact origin in its JSON array (for example, `["https://kala-sathi.vercel.app"]`). Add each preview origin separately if previews need API access.
 
+Capacitor iOS and Android requests use the local origins `capacitor://localhost` and `https://localhost`, respectively. Keep both origins in any explicit `CORS_ORIGINS` deployment override when enabling the mobile app.
+
 ---
 
 ## Running Unit Tests

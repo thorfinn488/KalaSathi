@@ -1,14 +1,24 @@
 import { ApiResponseEnvelope } from '../types';
 import { isNativeMobileApp } from '../utils/mobile';
+import { readAuthToken } from '../lib/authTokenStorage';
 
 const rawApiUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '/api').trim();
 const API_BASE_URL = rawApiUrl.replace(/\/$/, '');
 
 function getApiRoot(): string {
-  if (isNativeMobileApp() && API_BASE_URL.startsWith('/')) {
-    throw new Error(
-      'Mobile build requires VITE_API_URL to be set to your HTTPS API endpoint (e.g. https://api.kalasathi.in/api).'
-    );
+  if (isNativeMobileApp()) {
+    let apiUrl: URL;
+    try {
+      apiUrl = new URL(API_BASE_URL);
+    } catch {
+      throw new Error(
+        'Mobile build requires VITE_API_URL to be set to an absolute HTTPS API endpoint (e.g. https://api.kalasathi.in/api).'
+      );
+    }
+
+    if (apiUrl.protocol !== 'https:') {
+      throw new Error('The mobile app only connects to API endpoints secured with HTTPS.');
+    }
   }
   return API_BASE_URL;
 }
@@ -29,7 +39,7 @@ export async function apiRequest<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const apiBase = getApiRoot();
-  const token = localStorage.getItem('kalagiri_auth_token');
+  const token = await readAuthToken();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string>),
   };

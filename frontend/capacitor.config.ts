@@ -9,6 +9,9 @@ const config: CapacitorConfig = {
     iosScheme: 'capacitor',
   },
   plugins: {
+    App: {
+      disableBackButtonHandler: true,
+    },
     SplashScreen: {
       launchAutoHide: true,
       launchShowDuration: 1500,

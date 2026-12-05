@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     UPLOAD_DIR: str = "uploads"
     CORS_ORIGINS: list[str] = [
         "https://kala-sathi.vercel.app",
+        "capacitor://localhost",
+        "https://localhost",
         "http://localhost:3000",
         "http://localhost:5173",
         "http://localhost:8000",
