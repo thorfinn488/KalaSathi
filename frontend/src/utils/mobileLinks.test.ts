@@ -12,6 +12,8 @@ describe('resolveMobileRoute', () => {
   it('resolves the app custom scheme without accepting unknown routes', () => {
     expect(resolveMobileRoute('in.kalasathi.app://products/item-42', ''))
       .toEqual({ tab: 'product-detail', productId: 'item-42' });
+    expect(resolveMobileRoute('in.kalasathi.app.staging://products/item-42', ''))
+      .toEqual({ tab: 'product-detail', productId: 'item-42' });
     expect(resolveMobileRoute('in.kalasathi.app://unknown/path', '')).toBeNull();
   });
 });

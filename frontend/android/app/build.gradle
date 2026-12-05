@@ -22,6 +22,18 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    flavorDimensions "environment"
+    productFlavors {
+        production {
+            dimension "environment"
+            applicationId "in.kalasathi.app"
+        }
+        staging {
+            dimension "environment"
+            applicationId "in.kalasathi.app.staging"
+            versionNameSuffix "-staging"
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
@@ -43,11 +55,13 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+def googleServicesConfigFiles = [
+    file('google-services.json'),
+    file('src/production/google-services.json'),
+    file('src/staging/google-services.json')
+]
+if (googleServicesConfigFiles.any { it.isFile() }) {
+    apply plugin: 'com.google.gms.google-services'
+} else {
+    logger.info('Google services configuration is absent; Firebase features are unavailable.')
 }

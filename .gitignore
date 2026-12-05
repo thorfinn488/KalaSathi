@@ -34,6 +34,9 @@ frontend/.vercel/
 *.log
 .DS_Store
 Thumbs.db
+frontend/android/app/google-services.json
+frontend/android/app/src/*/google-services.json
+frontend/ios/App/App/GoogleService-Info.plist
 
 # Verification, audit spreadsheets, and test artifacts
 *.xlsx

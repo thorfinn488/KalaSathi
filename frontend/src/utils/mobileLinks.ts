@@ -3,7 +3,7 @@ export interface MobileRoute {
   productId?: string;
 }
 
-const CUSTOM_SCHEME = 'in.kalasathi.app:';
+const CUSTOM_SCHEMES = new Set(['in.kalasathi.app:', 'in.kalasathi.app.staging:']);
 
 export function resolveMobileRoute(urlValue: string, appLinkHost: string): MobileRoute | null {
   let url: URL;
@@ -13,7 +13,7 @@ export function resolveMobileRoute(urlValue: string, appLinkHost: string): Mobil
     return null;
   }
 
-  const isCustomScheme = url.protocol === CUSTOM_SCHEME;
+  const isCustomScheme = CUSTOM_SCHEMES.has(url.protocol);
   const expectedHost = appLinkHost.trim().toLowerCase();
   const isVerifiedWebHost = Boolean(
     expectedHost &&

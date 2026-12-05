@@ -19,12 +19,14 @@ npm ci --prefix frontend
 Copy `frontend/.env.example` to an untracked environment file such as `frontend/.env.production`. Set these values for the target environment:
 
 ```env
-VITE_API_URL=https://your-api-host.example/api
-VITE_APP_URL=https://your-app-host.example
-VITE_APP_LINK_HOST=your-app-host.example
+VITE_API_URL=https://your-spring-api-host.example/api
+VITE_APP_URL=https://kala-sathi-monkey-d-ayu.vercel.app
+VITE_APP_LINK_HOST=kala-sathi-monkey-d-ayu.vercel.app
 ```
 
-The API and app URLs must be HTTPS. `VITE_APP_LINK_HOST` is a host name without a scheme and must match `VITE_APP_URL`. Never commit credentials or environment files. The repository currently has both `backend/` and `server/`; confirm which deployed API is canonical before configuring a release. Include `capacitor://localhost` and `https://localhost` in its CORS allowlist (iOS and Android origins).
+The app domain above was confirmed for production links. `VITE_API_URL` still needs the actual HTTPS URL for the selected Spring Boot API. The Vercel `/api` route in `vercel.json` currently targets the Python `backend/` service, not `server/`; do not use that route as the Spring API URL. Include `capacitor://localhost` and `https://localhost` in the Spring API CORS allowlist (iOS and Android origins). Never commit credentials or environment files.
+
+Staging uses the separate IDs `in.kalasathi.app.staging` on both platforms. Keep staging API and app hosts in an untracked `frontend/.env.staging`; use production URLs only for production builds.
 
 ## Build and run
 
@@ -41,7 +43,8 @@ Android debug APK:
 
 ```powershell
 cd frontend\android
-.\gradlew.bat assembleDebug
+.\gradlew.bat assembleProductionDebug
+.\gradlew.bat assembleStagingDebug
 ```
 
 Open the native projects in Android Studio or Xcode with:
@@ -51,7 +54,7 @@ npm run mobile:android --prefix frontend
 npm run mobile:ios --prefix frontend
 ```
 
-iOS device builds and signing require macOS/Xcode. `npx cap sync` copies the built web assets and registers the native plugins.
+iOS staging simulator/device builds use `frontend/ios/App/Staging.xcconfig` with the `App` scheme. For example, from the repository root on macOS, build with `xcodebuild -project frontend/ios/App/App.xcodeproj -scheme App -configuration Debug -xcconfig frontend/ios/App/Staging.xcconfig`. iOS device builds and signing require macOS/Xcode. `npx cap sync` copies the built web assets and registers the native plugins.
 
 ## Mobile behavior and security
 
@@ -65,7 +68,7 @@ iOS device builds and signing require macOS/Xcode. `npx cap sync` copies the bui
 
 ## CI
 
-`.github/workflows/mobile-build.yml` type-checks/tests the frontend and builds an Android debug APK and an unsigned iOS Simulator app on pushes and pull requests to `main`. It is a build-verification workflow, not a signed release or store-upload workflow. It uses reserved `.invalid` hosts and does not access production.
+`.github/workflows/mobile-build.yml` type-checks/tests the frontend and builds production and staging Android debug APKs plus unsigned iOS Simulator apps on pushes and pull requests to `main`. It is a build-verification workflow, not a signed release or store-upload workflow. It uses reserved `.invalid` hosts and does not access production.
 
 ## Store listing draft
 
@@ -80,14 +83,13 @@ iOS device builds and signing require macOS/Xcode. `npx cap sync` copies the bui
 
 The app sends account and business information (such as name, phone number, role, email or company details when provided), authentication requests, product/catalogue data, uploaded craft images, and marketplace/order/quote actions to the configured API. Session tokens are stored in platform secure storage on native devices. Shared image files are temporarily held in the app cache. The app does not read contacts or device location, and biometric templates remain under operating-system control.
 
-The app currently does not initialize native analytics, crash reporting, or push registration; `VITE_SENTRY_DSN` alone is not an integration. Confirm backend retention, processors, deletion behavior, and consent requirements before completing App Store privacy or Google Play Data Safety declarations.
+Firebase was selected for analytics/crash reporting and push, but its native client config files and runtime integration are not present in this checkout. `VITE_SENTRY_DSN` alone is not an integration. Confirm backend retention, processors, deletion behavior, and consent requirements before completing App Store privacy or Google Play Data Safety declarations.
 
 ## Release blockers and risks
 
-1. **Production ownership/configuration:** provide the canonical API endpoint, app domain, iOS Team ID, and Android signing certificate fingerprint. Universal Links/App Links need AASA and `assetlinks.json` association files for that owned domain.
-2. **Push delivery:** Firebase/APNs project configuration and a backend device-registration plus notification-delivery API are not present. The push plugin is installed but is not registered or requested at runtime.
-3. **Analytics/crash reporting:** choose the provider, provide its public project configuration/DSN, and approve a consent flow before enabling collection.
-4. **Separate staging identity:** the current native application ID is `in.kalasathi.app`; staging bundle/application IDs and native build flavors are not configured.
+1. **Production API/domain association:** provide the actual Spring Boot HTTPS API URL, iOS Team ID, and Android signing certificate fingerprint. The Vercel app host is known, but Universal Links/App Links still need AASA and `assetlinks.json` association files hosted there.
+2. **Push delivery:** add the Firebase platform client config files locally and implement the authenticated Spring device-registration plus notification-delivery API. The push plugin is installed but is not registered or requested at runtime.
+3. **Analytics/crash reporting:** Firebase is selected; add the platform config files and implement Firebase SDK integration behind explicit user consent before enabling collection.
 5. **Signed store releases:** signing credentials, App Store Connect/TestFlight access, Play Console access, and secure CI secrets are not available. The workflow intentionally does not sign, publish, or upload builds.
 6. **Device validation:** run the manual matrix on iOS 16+ and Android 12+ phones/tablets, including large system text and both themes. This Windows environment cannot build or run Xcode/iOS.
 7. **Store policy:** supply final privacy/support URLs, data-retention details, a review account if required, and store screenshots. A web wrapper needs meaningful native value; the current native foundations are secure storage/biometrics, offline handling, deep-link groundwork, and file sharing, but store acceptance is not guaranteed.

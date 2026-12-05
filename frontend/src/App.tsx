@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SpeedInsights } from '@vercel/speed-insights/react';
@@ -36,6 +36,7 @@ function MainApp() {
   const currentEntry = navigation[navigation.length - 1];
   const currentTab = currentEntry.tab;
   const selectedProductId = currentEntry.productId;
+  const initialWebLinkHandled = useRef(false);
 
   const setCurrentTab = useCallback((tab: string, productId: string | null = null) => {
     setNavigation((previous) => {
@@ -111,6 +112,12 @@ function MainApp() {
       if (removeUrlOpen) void removeUrlOpen();
     };
   }, [navigateBack, openMobileUrl]);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform() || loading || initialWebLinkHandled.current) return;
+    initialWebLinkHandled.current = true;
+    openMobileUrl(window.location.href);
+  }, [loading, openMobileUrl]);
 
   useEffect(() => {
     if (loading || user) return;
