@@ -8,6 +8,7 @@ import com.kalasathi.repository.UserRepository;
 import com.kalasathi.security.JwtService;
 import com.kalasathi.service.AuthService;
 import com.kalasathi.service.AuthRateLimitService;
+import com.kalasathi.service.OtpService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -38,6 +39,9 @@ class AuthControllerWebTest {
 
     @MockBean
     private AuthRateLimitService authRateLimitService;
+
+    @MockBean
+    private OtpService otpService;
 
     @MockBean
     private JwtService jwtService;
