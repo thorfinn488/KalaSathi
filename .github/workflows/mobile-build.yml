@@ -35,9 +35,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: frontend-check
     env:
-      VITE_API_URL: https://api.example.invalid/api
-      VITE_APP_URL: https://example.invalid
-      VITE_APP_LINK_HOST: example.invalid
+      VITE_API_URL: https://kala-sathi.vercel.app/api
+      VITE_APP_URL: https://kala-sathi.vercel.app
+      VITE_APP_LINK_HOST: kala-sathi.vercel.app
     steps:
       - uses: actions/checkout@v4
 
@@ -98,9 +98,9 @@ jobs:
     runs-on: macos-15
     needs: frontend-check
     env:
-      VITE_API_URL: https://api.example.invalid/api
-      VITE_APP_URL: https://example.invalid
-      VITE_APP_LINK_HOST: example.invalid
+      VITE_API_URL: https://kala-sathi.vercel.app/api
+      VITE_APP_URL: https://kala-sathi.vercel.app
+      VITE_APP_LINK_HOST: kala-sathi.vercel.app
     steps:
       - uses: actions/checkout@v4
 

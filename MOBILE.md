@@ -19,12 +19,12 @@ npm ci --prefix frontend
 Copy `frontend/.env.example` to an untracked environment file such as `frontend/.env.production`. Set these values for the target environment:
 
 ```env
-VITE_API_URL=https://your-spring-api-host.example/api
+VITE_API_URL=https://kala-sathi.vercel.app/api
 VITE_APP_URL=https://kala-sathi.vercel.app
 VITE_APP_LINK_HOST=kala-sathi.vercel.app
 ```
 
-The app domain above was confirmed for production links. `VITE_API_URL` still needs the actual HTTPS URL for the selected Spring Boot API. The Vercel `/api` route in `vercel.json` currently targets the Python `backend/` service, not `server/`; do not use that route as the Spring API URL. Include `capacitor://localhost` and `https://localhost` in the Spring API CORS allowlist (iOS and Android origins). Never commit credentials or environment files.
+The app uses the Vercel Python FastAPI service at `/api`, as selected. The production website host was confirmed. **The live `/api/products` route currently returns 404**, so native API calls will not work until the corrected local Vercel routing configuration is deployed and the route is verified. Include `capacitor://localhost` and `https://localhost` in the API CORS allowlist. Never commit credentials or environment files.
 
 Staging uses the separate IDs `in.kalasathi.app.staging` on both platforms. Keep staging API and app hosts in an untracked `frontend/.env.staging`; use production URLs only for production builds.
 
@@ -68,7 +68,7 @@ iOS staging simulator/device builds use `frontend/ios/App/Staging.xcconfig` with
 
 ## CI
 
-`.github/workflows/mobile-build.yml` type-checks/tests the frontend and builds production and staging Android debug APKs plus unsigned iOS Simulator apps on pushes and pull requests to `main`. It is a build-verification workflow, not a signed release or store-upload workflow. It uses reserved `.invalid` hosts and does not access production.
+`.github/workflows/mobile-build.yml` type-checks/tests the frontend and builds production and staging Android debug APKs plus unsigned iOS Simulator apps on pushes and pull requests to `main`. Production builds target the selected Vercel API; staging builds use reserved `.invalid` API hosts until a staging backend is supplied. This is not a signed release or store-upload workflow.
 
 ## Store listing draft
 
@@ -87,7 +87,7 @@ Firebase was selected for analytics/crash reporting and push, but its native cli
 
 ## Release blockers and risks
 
-1. **Production API/domain association:** provide the actual Spring Boot HTTPS API URL, iOS Team ID, and Android signing certificate fingerprint. The Vercel app host is known, but Universal Links/App Links still need AASA and `assetlinks.json` association files hosted there.
+1. **Production API/domain association:** the Vercel `/api` endpoint currently returns 404 and must be deployed/verified. Universal Links/App Links also need the iOS Team ID, Android signing certificate fingerprint, and AASA/`assetlinks.json` files hosted on the app domain.
 2. **Push delivery:** add the Firebase platform client config files locally and implement the authenticated Spring device-registration plus notification-delivery API. The push plugin is installed but is not registered or requested at runtime.
 3. **Analytics/crash reporting:** Firebase is selected; add the platform config files and implement Firebase SDK integration behind explicit user consent before enabling collection.
 5. **Signed store releases:** signing credentials, App Store Connect/TestFlight access, Play Console access, and secure CI secrets are not available. The workflow intentionally does not sign, publish, or upload builds.
