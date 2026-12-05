@@ -4,9 +4,18 @@
     "frontend": {
       "root": "frontend",
       "framework": "vite"
+    },
+    "backend": {
+      "root": "backend",
+      "entrypoint": "app/main.py",
+      "routePrefix": "/api"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": { "service": "backend" }
+    },
     {
       "source": "/(.*)",
       "destination": { "service": "frontend" }
