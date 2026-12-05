@@ -41,6 +41,10 @@ Open `http://localhost:8080/api/health`. PostgreSQL and Redis are available on l
 
 For frontend development, set `VITE_API_URL` to the local API URL ending in `/api`, then run `npm ci --prefix frontend` followed by `npm run dev --prefix frontend`. Check each command's exit code with `$LASTEXITCODE`; Vite uses port 5173 by default.
 
+## Mobile app
+
+The existing Capacitor Android/iOS projects, environment setup, mobile build commands, privacy inventory, and release blockers are documented in [MOBILE.md](MOBILE.md).
+
 ## Tests and builds
 
 ```powershell

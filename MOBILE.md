@@ -1,43 +1,100 @@
-# KalaSathi Mobile App (Capacitor: Android & iOS)
+# KalaSathi Mobile
 
-The KalaSathi mobile app packages the production `frontend/` React + TypeScript application inside a native Capacitor shell (`in.kalasathi.app`) for Android and iOS, connecting directly to the Spring Boot API.
+KalaSathi uses Capacitor to package the existing React/Vite frontend (`frontend/`) for Android and iOS. The app talks to the existing API; it does not duplicate server-side business logic. Android and iOS projects already exist under `frontend/`.
 
-## Prerequisites
+## Requirements
 
-- **Node.js 22+**
-- **Android:** Android Studio + Android SDK (for APK/AAB builds)
-- **iOS:** macOS + Xcode + CocoaPods (for IPA/App Store builds)
+- Node.js 22+
+- Android builds: Android Studio/SDK and JDK 21+
+- iOS builds: macOS, Xcode, and CocoaPods
 
-## 1. Install Mobile Dependencies (first time)
+## Configure a mobile build
+
+Install the committed dependencies:
 
 ```powershell
-npm --prefix frontend install @capacitor/core @capacitor/app @capacitor/status-bar @capacitor/splash-screen
-npm --prefix frontend install -D @capacitor/cli @capacitor/android @capacitor/ios
+npm ci --prefix frontend
 ```
 
-## 2. Configure the Production API URL
-
-Native WebViews cannot use relative `/api` routes. Set `VITE_API_URL` in `frontend/.env.production` (do not commit `.env*` files) to your HTTPS Spring Boot API URL, and include `capacitor://localhost` and `https://localhost` in `CORS_ORIGIN` on the Spring Boot server:
+Copy `frontend/.env.example` to an untracked environment file such as `frontend/.env.production`. Set these values for the target environment:
 
 ```env
-VITE_API_URL=https://api.kalasathi.example.com/api
+VITE_API_URL=https://your-api-host.example/api
+VITE_APP_URL=https://your-app-host.example
+VITE_APP_LINK_HOST=your-app-host.example
 ```
 
-## 3. Add Native Platforms & Sync Build
+The API and app URLs must be HTTPS. `VITE_APP_LINK_HOST` is a host name without a scheme and must match `VITE_APP_URL`. Never commit credentials or environment files. The repository currently has both `backend/` and `server/`; confirm which deployed API is canonical before configuring a release. Include `capacitor://localhost` and `https://localhost` in its CORS allowlist (iOS and Android origins).
+
+## Build and run
+
+From the repository root:
 
 ```powershell
-cd frontend
-npx cap add android
-npx cap add ios
-npm run mobile:sync
+npm run build --prefix frontend
+npm run test --prefix frontend
+npm run test:ui --prefix frontend
+npm run mobile:sync --prefix frontend
 ```
 
-## 4. Open Native IDE & Run
+Android debug APK:
 
 ```powershell
-# Android Studio
-npm run mobile:android
-
-# Xcode (macOS)
-npm run mobile:ios
+cd frontend\android
+.\gradlew.bat assembleDebug
 ```
+
+Open the native projects in Android Studio or Xcode with:
+
+```powershell
+npm run mobile:android --prefix frontend
+npm run mobile:ios --prefix frontend
+```
+
+iOS device builds and signing require macOS/Xcode. `npx cap sync` copies the built web assets and registers the native plugins.
+
+## Mobile behavior and security
+
+- Native sessions use Keychain/Keystore-backed storage; the web build uses browser storage. Biometric unlock is opt-in and uses the operating system prompt. Logout clears the saved token and biometric preference.
+- The native shell handles network status, offline/retry messaging, pull-to-refresh, Android back navigation, same-domain navigation, and external HTTPS links in the system browser.
+- Product links use `VITE_APP_URL`; image sharing downloads only from the configured API/app hosts and then opens the native share sheet.
+- HTTPS is enforced for native API calls. Android cleartext traffic and iOS arbitrary loads are disabled.
+- Images selected by existing upload inputs use the platform file/photo picker. Product images shared from the app are staged in the app cache.
+- Static web assets are bundled into the native app. Account and marketplace data still require a network connection.
+- No certificate pinning is configured; the team does not currently have a documented certificate rotation process.
+
+## CI
+
+`.github/workflows/mobile-build.yml` type-checks/tests the frontend and builds an Android debug APK and an unsigned iOS Simulator app on pushes and pull requests to `main`. It is a build-verification workflow, not a signed release or store-upload workflow. It uses reserved `.invalid` hosts and does not access production.
+
+## Store listing draft
+
+- **Name:** KalaSathi
+- **Subtitle:** Discover Indian Craft
+- **Description:** Discover handcrafted products from India's artisan communities. Explore craft clusters, learn about product provenance, connect with makers, and request samples or wholesale proposals through KalaSathi.
+- **Keywords:** Indian crafts, artisan, handmade, heritage, GI products, handicrafts, marketplace
+- **Screenshots to prepare:** marketplace, product detail/provenance, cluster map, sign-in, artisan dashboard, buyer opportunity/quote flow. Capture current iPhone and iPad sizes and representative Android phone/tablet sizes in both light and dark appearance.
+- **Support URL, privacy-policy URL, age rating, review demo account:** required from the app owner; not currently configured.
+
+## Data/privacy inventory to verify for store forms
+
+The app sends account and business information (such as name, phone number, role, email or company details when provided), authentication requests, product/catalogue data, uploaded craft images, and marketplace/order/quote actions to the configured API. Session tokens are stored in platform secure storage on native devices. Shared image files are temporarily held in the app cache. The app does not read contacts or device location, and biometric templates remain under operating-system control.
+
+The app currently does not initialize native analytics, crash reporting, or push registration; `VITE_SENTRY_DSN` alone is not an integration. Confirm backend retention, processors, deletion behavior, and consent requirements before completing App Store privacy or Google Play Data Safety declarations.
+
+## Release blockers and risks
+
+1. **Production ownership/configuration:** provide the canonical API endpoint, app domain, iOS Team ID, and Android signing certificate fingerprint. Universal Links/App Links need AASA and `assetlinks.json` association files for that owned domain.
+2. **Push delivery:** Firebase/APNs project configuration and a backend device-registration plus notification-delivery API are not present. The push plugin is installed but is not registered or requested at runtime.
+3. **Analytics/crash reporting:** choose the provider, provide its public project configuration/DSN, and approve a consent flow before enabling collection.
+4. **Separate staging identity:** the current native application ID is `in.kalasathi.app`; staging bundle/application IDs and native build flavors are not configured.
+5. **Signed store releases:** signing credentials, App Store Connect/TestFlight access, Play Console access, and secure CI secrets are not available. The workflow intentionally does not sign, publish, or upload builds.
+6. **Device validation:** run the manual matrix on iOS 16+ and Android 12+ phones/tablets, including large system text and both themes. This Windows environment cannot build or run Xcode/iOS.
+7. **Store policy:** supply final privacy/support URLs, data-retention details, a review account if required, and store screenshots. A web wrapper needs meaningful native value; the current native foundations are secure storage/biometrics, offline handling, deep-link groundwork, and file sharing, but store acceptance is not guaranteed.
+
+## Manual release checklist
+
+- Verify clean-checkout frontend tests/build and both native platform builds.
+- Test login/session restore, biometric opt-in/disable, logout, offline retry, Android back, product sharing, file/photo selection, and deep links.
+- Validate all mobile API/media requests use HTTPS and only owned app domains are associated with the installed app.
+- Complete privacy labels/Data Safety, store copy/assets, review notes, signing, staged rollout, and rollback procedures.
