@@ -7,8 +7,7 @@
     },
     "backend": {
       "root": "backend",
-      "entrypoint": "app/main.py",
-      "routePrefix": "/api"
+      "entrypoint": "app/main.py"
     }
   },
   "rewrites": [
