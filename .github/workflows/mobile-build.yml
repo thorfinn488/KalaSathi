@@ -63,7 +63,9 @@ jobs:
         working-directory: frontend
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon assembleProductionDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleProductionDebug
         working-directory: frontend/android
 
       - uses: actions/upload-artifact@v4

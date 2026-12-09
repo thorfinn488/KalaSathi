@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OtpService {
     private static final Logger logger = LoggerFactory.getLogger(OtpService.class);
     private static final Duration OTP_TTL = Duration.ofMinutes(5);
+    private static final Duration OTP_RESEND_COOLDOWN = Duration.ofSeconds(60);
     private static final int MAX_ATTEMPTS = 5;
 
     private final SecureRandom random = new SecureRandom();
@@ -66,8 +67,17 @@ public class OtpService {
     public SendOtpResult sendOtp(String channel, String destination) {
         String normalizedChannel = normalizeChannel(channel);
         String normalizedDest = normalizeDestination(normalizedChannel, destination);
-        String code = String.format("%06d", random.nextInt(1_000_000));
         String key = normalizedChannel + ":" + normalizedDest;
+
+        OtpEntry existing = getOtp(key);
+        if (existing != null && Instant.now().isBefore(existing.expiresAt.minus(OTP_TTL).plus(OTP_RESEND_COOLDOWN))) {
+            throw new ApiException(
+                    "OTP_COOLDOWN",
+                    "Please wait 60 seconds before requesting another verification code.",
+                    HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        String code = String.format("%06d", random.nextInt(1_000_000));
 
         saveOtp(key, new OtpEntry(code, Instant.now().plus(OTP_TTL), 0));
 
