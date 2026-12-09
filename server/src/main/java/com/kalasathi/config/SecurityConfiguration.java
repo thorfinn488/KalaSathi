@@ -98,9 +98,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/products", "/api/products/*",
                                 "/api/products/*/opportunities", "/api/products/*/wholesale-quote").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/opportunities", "/api/orders",
-                                "/api/orders/*/payment/verify", "/api/orders/*/payment/sandbox-confirm",
-                                "/api/orders/webhook")
+                        .requestMatchers(HttpMethod.POST, "/api/orders/webhook")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/track/**")
                         .permitAll()

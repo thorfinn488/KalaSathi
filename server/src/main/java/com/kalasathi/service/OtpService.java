@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kalasathi.exception.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -29,11 +31,13 @@ public class OtpService {
 
     private final SecureRandom random = new SecureRandom();
     private final ConcurrentHashMap<String, OtpEntry> otpStore = new ConcurrentHashMap<>();
+    private final StringRedisTemplate redisTemplate;
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
     private final ObjectMapper objectMapper;
 
+    private final boolean allowSimulated;
     private final String resendApiKey;
     private final String emailFrom;
     private final String twilioAccountSid;
@@ -42,12 +46,16 @@ public class OtpService {
 
     public OtpService(
             ObjectMapper objectMapper,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider,
+            @Value("${OTP_ALLOW_SIMULATED:false}") boolean allowSimulated,
             @Value("${RESEND_API_KEY:}") String resendApiKey,
             @Value("${OTP_EMAIL_FROM:KalaSathi <onboarding@resend.dev>}") String emailFrom,
             @Value("${TWILIO_ACCOUNT_SID:}") String twilioAccountSid,
             @Value("${TWILIO_AUTH_TOKEN:}") String twilioAuthToken,
             @Value("${TWILIO_FROM_NUMBER:}") String twilioFromNumber) {
         this.objectMapper = objectMapper;
+        this.redisTemplate = redisTemplateProvider.getIfAvailable();
+        this.allowSimulated = allowSimulated;
         this.resendApiKey = resendApiKey == null ? "" : resendApiKey.trim();
         this.emailFrom = emailFrom == null ? "KalaSathi <onboarding@resend.dev>" : emailFrom.trim();
         this.twilioAccountSid = twilioAccountSid == null ? "" : twilioAccountSid.trim();
@@ -61,7 +69,7 @@ public class OtpService {
         String code = String.format("%06d", random.nextInt(1_000_000));
         String key = normalizedChannel + ":" + normalizedDest;
 
-        otpStore.put(key, new OtpEntry(code, Instant.now().plus(OTP_TTL), 0));
+        saveOtp(key, new OtpEntry(code, Instant.now().plus(OTP_TTL), 0));
 
         boolean delivered = false;
         String provider = "simulated";
@@ -82,7 +90,14 @@ public class OtpService {
         }
 
         if (!delivered) {
-            logger.info("OTP [{}] for {}:{} -> {} (simulated fallback; configure RESEND_API_KEY or TWILIO_* for live delivery)",
+            if (!allowSimulated) {
+                deleteOtp(key);
+                throw new ApiException(
+                        "OTP_DELIVERY_UNAVAILABLE",
+                        "OTP delivery is not configured or temporarily unavailable.",
+                        HttpStatus.SERVICE_UNAVAILABLE);
+            }
+            logger.info("OTP [{}] for {}:{} -> {} (simulated fallback; OTP_ALLOW_SIMULATED=true)",
                     provider, normalizedChannel, maskDestination(normalizedDest), code);
         }
 
@@ -99,24 +114,72 @@ public class OtpService {
         String normalizedDest = normalizeDestination(normalizedChannel, destination);
         String key = normalizedChannel + ":" + normalizedDest;
 
-        OtpEntry entry = otpStore.get(key);
+        OtpEntry entry = getOtp(key);
         if (entry == null) {
             throw new ApiException("OTP_NOT_FOUND", "No active OTP found. Please request a new code.", HttpStatus.BAD_REQUEST);
         }
         if (Instant.now().isAfter(entry.expiresAt)) {
-            otpStore.remove(key);
+            deleteOtp(key);
             throw new ApiException("OTP_EXPIRED", "Verification code has expired. Please request a new one.", HttpStatus.BAD_REQUEST);
         }
         if (entry.attempts >= MAX_ATTEMPTS) {
-            otpStore.remove(key);
+            deleteOtp(key);
             throw new ApiException("OTP_LOCKED", "Too many failed attempts. Please request a new code.", HttpStatus.TOO_MANY_REQUESTS);
         }
 
         if (!entry.code.equals(code == null ? "" : code.trim())) {
-            otpStore.put(key, new OtpEntry(entry.code, entry.expiresAt, entry.attempts + 1));
+            saveOtp(key, new OtpEntry(entry.code, entry.expiresAt, entry.attempts + 1));
             throw new ApiException("INVALID_OTP", "Invalid verification code. Please try again.", HttpStatus.BAD_REQUEST);
         }
 
+        deleteOtp(key);
+    }
+
+    private void saveOtp(String key, OtpEntry entry) {
+        if (redisTemplate != null) {
+            try {
+                String payload = entry.code + ":" + entry.expiresAt.toEpochMilli() + ":" + entry.attempts;
+                Duration ttl = Duration.between(Instant.now(), entry.expiresAt);
+                if (!ttl.isNegative() && !ttl.isZero()) {
+                    redisTemplate.opsForValue().set("otp:" + key, payload, ttl);
+                    return;
+                }
+            } catch (Exception ex) {
+                logger.warn("Redis OTP write failed, falling back to in-memory store: {}", ex.getMessage());
+            }
+        }
+        otpStore.put(key, entry);
+    }
+
+    private OtpEntry getOtp(String key) {
+        if (redisTemplate != null) {
+            try {
+                String payload = redisTemplate.opsForValue().get("otp:" + key);
+                if (payload != null) {
+                    String[] parts = payload.split(":", 3);
+                    if (parts.length == 3) {
+                        return new OtpEntry(
+                                parts[0],
+                                Instant.ofEpochMilli(Long.parseLong(parts[1])),
+                                Integer.parseInt(parts[2]));
+                    }
+                }
+                return null;
+            } catch (Exception ex) {
+                logger.warn("Redis OTP read failed, falling back to in-memory store: {}", ex.getMessage());
+            }
+        }
+        return otpStore.get(key);
+    }
+
+    private void deleteOtp(String key) {
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.delete("otp:" + key);
+            } catch (Exception ex) {
+                logger.warn("Redis OTP delete failed: {}", ex.getMessage());
+            }
+        }
         otpStore.remove(key);
     }
 
