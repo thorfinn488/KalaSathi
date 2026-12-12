@@ -93,10 +93,19 @@ public class AuthController {
     @PostMapping("/verify-otp")
     public ApiResponse<VerifyOtpResponse> verifyOtp(
             @Valid @RequestBody VerifyOtpRequest request,
-            HttpServletRequest servletRequest) {
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
         authRateLimitService.checkAllowed("verify-otp", servletRequest.getRemoteAddr());
         otpService.verifyOtp(request.channel(), request.destination(), request.code());
-        return ApiResponse.success(new VerifyOtpResponse(true, request.channel(), request.destination()));
+        AuthResponse auth = null;
+        if ("phone".equalsIgnoreCase(request.channel())) {
+            String digits = request.destination().replaceAll("\\D", "");
+            auth = authService.loginByPhone(digits);
+            if (auth != null) {
+                setAuthCookie(servletRequest, servletResponse, auth.token(), 86400);
+            }
+        }
+        return ApiResponse.success(new VerifyOtpResponse(true, request.channel(), request.destination(), auth));
     }
 
     @GetMapping("/me")

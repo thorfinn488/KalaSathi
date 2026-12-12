@@ -45,6 +45,10 @@ public final class AuthDtos {
             @NotBlank @Size(min = 6, max = 6, message = "OTP must be 6 digits") String code) {
     }
 
-    public record VerifyOtpResponse(boolean verified, String channel, String destination) {
+    public record VerifyOtpResponse(
+            boolean verified,
+            String channel,
+            String destination,
+            AuthResponse auth) {
     }
 }

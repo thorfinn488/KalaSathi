@@ -87,6 +87,16 @@ public class AuthService {
     }
 
     @Transactional(readOnly = true)
+    public AuthResponse loginByPhone(String phone) {
+        UserEntity user = userRepository.findByPhone(phone).orElse(null);
+        if (user == null) {
+            return null;
+        }
+        logger.info("Audit: OTP login succeeded user_id={} role={}", user.getId(), user.getRole());
+        return AuthResponse.from(user, jwtService.issue(user));
+    }
+
+    @Transactional(readOnly = true)
     public UserResponse currentUser(String userId) {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException("USER_NOT_FOUND", "User session not found", HttpStatus.UNAUTHORIZED));

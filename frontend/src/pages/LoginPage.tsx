@@ -112,7 +112,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
     setError(null);
     setSubmitting(true);
     try {
-      await apiRequest<{ verified: boolean }>('/auth/verify-otp', {
+      const res = await apiRequest<{
+        verified: boolean;
+        auth?: { user_id: string; name: string; role: string; token: string } | null;
+      }>('/auth/verify-otp', {
         method: 'POST',
         body: JSON.stringify({
           channel: otpChannel,
@@ -121,7 +124,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess, onNavigateRegis
         }),
       });
       setOtpSent(false);
-      setOtpVerifiedMsg(`Verified ${otpDestination.trim()}! You can now sign in with your password.`);
+      if (res.auth?.token) {
+        localStorage.setItem('kalagiri_auth_token', res.auth.token);
+        onSuccess();
+        window.location.reload();
+        return;
+      }
+      setOtpVerifiedMsg(`Verified ${otpDestination.trim()}! Please sign in or register with your password.`);
       if (otpChannel === 'phone') {
         setPhone(otpDestination.trim());
       }
