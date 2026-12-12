@@ -12,8 +12,11 @@ import com.kalasathi.service.AuthRateLimitService;
 import com.kalasathi.service.AuthService;
 import com.kalasathi.service.OtpService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,17 +41,45 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<AuthResponse>> register(
             @Valid @RequestBody RegisterRequest request,
-            HttpServletRequest servletRequest) {
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
         authRateLimitService.checkAllowed("register", servletRequest.getRemoteAddr());
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(authService.register(request)));
+        AuthResponse auth = authService.register(request);
+        setAuthCookie(servletRequest, servletResponse, auth.token(), 86400);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(auth));
     }
 
     @PostMapping("/login")
     public ApiResponse<AuthResponse> login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletRequest servletRequest) {
+            HttpServletRequest servletRequest,
+            HttpServletResponse servletResponse) {
         authRateLimitService.checkAllowed("login", servletRequest.getRemoteAddr());
-        return ApiResponse.success(authService.login(request));
+        AuthResponse auth = authService.login(request);
+        setAuthCookie(servletRequest, servletResponse, auth.token(), 86400);
+        return ApiResponse.success(auth);
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
+        setAuthCookie(servletRequest, servletResponse, "", 0);
+        return ApiResponse.success(null);
+    }
+
+    private static void setAuthCookie(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String token,
+            long maxAgeSeconds) {
+        boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+        ResponseCookie cookie = ResponseCookie.from("kalasathi_token", token)
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
     @PostMapping("/send-otp")

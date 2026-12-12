@@ -100,8 +100,6 @@ public class SecurityConfiguration {
                                 "/api/products/*/opportunities", "/api/products/*/wholesale-quote").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/webhook")
                         .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/orders/track/**")
-                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/opportunities")
                         .hasAnyRole("ARTISAN", "BUYER", "ADMIN")
                         .requestMatchers("/api/admin/**", "/demo-api/**").hasRole("ADMIN")

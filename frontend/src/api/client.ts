@@ -54,6 +54,7 @@ export async function apiRequest<T>(
 
   const response = await fetch(`${apiBase}${endpoint}`, {
     ...options,
+    credentials: 'include',
     headers,
   });
 
